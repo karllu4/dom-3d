@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>House calculator</title>
+<style>
+:root{--ink:#1e242b;--mute:#66707a;--line:#dfe3e7;--accent:#c4622d;--soft:#f4f2ee}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--soft)}
+header{background:#2b333c;color:#fff;padding:22px max(16px,calc(50% - 600px))}h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:#cbd2d9}
+main{max-width:1232px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+section,aside{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}section{margin-bottom:16px}h2{font-size:18px;margin:0 0 10px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}label.f{display:flex;flex-direction:column;justify-content:space-between;font-size:13px;color:var(--mute);gap:3px}
+input,select{font:inherit;padding:6px 8px;border:1px solid #b9c0c7;border-radius:7px;background:#fffdf3;width:100%;color:var(--ink)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}input:focus,select:focus{outline:2px solid var(--accent)}input.changed{background:#ffe7cc;border-color:var(--accent)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left}th{font-size:12px;color:var(--mute)}
+td input{width:90px;text-align:right}td.c{text-align:right;white-space:nowrap;font-weight:600}tr.off td{opacity:.42}small{color:var(--mute);display:block;font-size:12px}
+aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}.big{font-size:34px;font-weight:700;color:var(--accent)}
+.sum{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.sum b{white-space:nowrap}
+button{font:inherit;padding:8px 12px;border:1px solid #b9c0c7;background:#fff;border-radius:999px;cursor:pointer;margin:0 4px 6px 0}button:hover{border-color:var(--accent)}
+.opt{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-weight:600}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none;order:-1}}
+@media print{body{background:#fff;font-size:11px}main{display:block}button{display:none}aside{position:static;max-height:none;margin-bottom:12px}section{border:0;padding:0}input{border:0;background:none;padding:0}}
+.acc{max-width:1232px;margin:12px auto;padding:0 16px}summary{cursor:pointer;font-size:20px;font-weight:700;padding:14px 18px;background:#2b333c;color:#fff;border-radius:12px;list-style:none}summary::before{content:"▸ "}details[open]>summary::before{content:"▾ "}details[open]>summary{background:var(--accent)}.acc>main{padding:16px 0 0}.one{padding-top:16px}
+@media print{.acc:not([open]){display:none}}
+</style></head><body>
+<header><h1>House calculator</h1><p>Change any yellow field and the totals update straight away. Orange means you changed it. Your entries are saved in this browser.</p></header>
+<div class="acc"><section style="margin:0"><h2>Whole house</h2><div id="whole" aria-live="polite"></div><small>The low / middle / high buttons set prices on all tabs. Indicative web figures and my assumptions, not quotes. Putty, floors and stairs: no VAT or reserve is added, and sources do not consistently say whether VAT is included. The facade uses its own VAT and reserve settings. Garage floor and garage putty are left out at the start. Wood stair price is a rough assumption based on straight-flight figures; the landing may cost extra. Not every material is included.</small></section></div>
+<details class="acc" name="acc" open><summary>Facade</summary>
+<main><div>
+<section><h2>1. Start prices</h2><p><button data-preset="0">Low prices</button><button data-preset="1">Middle prices</button><button data-preset="2">High prices</button><button id="local">Apply Bydgoszcz labour rates</button><button id="reset">Reset everything</button></p>
+<small>A price button replaces all unit prices, including ones you typed. Prices are indicative estimates, not quotes; ★ marks my own assumption. Check VAT and enter your supplier's prices.</small><small><b>Site: Osielsko near Bydgoszcz.</b> The Bydgoszcz button changes only two prices, before VAT: insulation and plaster work 131 zł/m², sill fitting 103 zł/m. All other prices stay as they are. Source: <a href="https://kb.pl/cenniki/miejskie/budowa-domow/bydgoszcz/">kb.pl, Bydgoszcz and nearby towns</a>, published 29.04.2026, estimates from online offers. Its work rate is for acrylic plaster and states no insulation thickness; confirm the price for 20 cm graphite boards and silicone plaster.</small></section>
+<section><h2>2. House measurements</h2><div class="fields" id="areas"></div><small>From the 3D model, not a site survey. Insulation going outside the model's wall face may add about 9 m² at the corners.</small></section>
+<section><h2>3. Taxes, reserve and contractor</h2><div class="fields" id="settings"></div></section>
+<div id="groups"></div>
+</div>
+<aside aria-live="polite"><h2>Your estimate</h2><div class="big" id="total"></div><small id="perm2"></small><div id="summary"></div>
+<h2 style="margin-top:16px">Compare a contractor offer</h2><label class="f">Offer total, zł, including VAT (same scope)<input type="number" min="0" id="offer"></label><p id="diff"></p>
+<button onclick="print()">Print / save PDF</button></aside></main>
+</details>
+<details class="acc" name="acc"><summary>Interior walls (finishing putty)</summary>
+<div class="one">
+<section id="putty"><h2>Interior walls: finishing putty (gładź)</h2><div class="wrap"><table><thead><tr><th>Room</th><th>Walls</th><th>Wall area, m²</th><th>Ceiling</th><th>Ceiling area, m²</th></tr></thead><tbody id="rooms"></tbody></table></div>
+<div class="fields" id="pfields" style="margin-top:12px"></div><div id="pres" aria-live="polite" style="margin-top:12px"></div><small>Doors and windows are already deducted. Areas come from the 3D model: measure on site. Stairwell walls beside the stairs are NOT included. Untick tiled surfaces or reduce their area (bathrooms, kitchen, laundry). The garage starts unticked. Attic ceilings include the slopes. Consumption of 1 kg/m² per coat is my assumption: use the figure on the bag. Primer, tape, joint filler, paint and labour are not included. This section is not part of the facade total.</small><h2 style="margin-top:24px">Interior painting (uses the walls and ceilings ticked above)</h2><p><b>Recommended for new putty:</b> let it dry fully → sand → remove all dust → <b>1 coat of primer</b> → <b>2 coats of paint</b>. A 3rd coat may be needed for strong or dark colours, a big colour change, or if the surface still shows through. Check the instructions of the paint you buy.</p><div class="fields" id="qfields"></div><div id="qres" aria-live="polite" style="margin-top:12px"></div><small>Coverage of 10 m²/l is a cautious planning figure for fresh putty (a search summary gave 8–12 in practice; makers declare more). Buying whole 10 l cans of one white paint is assumed. Colours, a special primer for plasterboard or stains, bathroom or kitchen paint, tape, rollers and covering sheets are not included. Subtract tiled areas. VAT is not added.</small></section>
+</div>
+</details>
+<details class="acc" name="acc" id="tabF"><summary>Floors and stairs</summary>
+<div class="one" id="floors"><section><h2>Floors by room</h2><div class="wrap"><table><thead><tr><th>Room</th><th>Plan area, m²</th><th>Model floor, m²</th><th>Area to buy for, m²</th><th>Covering</th><th>Skirting, m</th></tr></thead><tbody id="frows"></tbody></table></div><div class="fields" id="ffields" style="margin-top:12px"></div><div id="fres" style="margin-top:12px"></div><small>Plan area = the area printed on the architect's plan. Model floor = measured from the 3D model and can differ, especially in the attic. For 1/2, 1/3 and 1/4 the plan areas are used (together 50.4 m²; model 53.8 m²). Skirting excludes doorways, but not tiled walls, kitchen units or stair edges; the 1/2 value covers 1/2+1/3+1/4. Skirting is totalled for every room with a covering. Choice of covering is only a starting suggestion. Screed, insulation, waterproofing, primer, grout and labour are not included.</small></section>
+<section><h2>Stairs: finishing materials</h2><div class="wrap"><table><thead><tr><th>Use</th><th>Element</th><th>Quantity</th><th>Price per unit, zł</th><th>Cost</th></tr></thead><tbody id="srows"></tbody></table></div><div class="fields" id="sfields" style="margin-top:12px"></div><div id="sres" style="margin-top:12px"></div><small>Finishing only, from the model: 19 risers, flight width 104 cm. Concrete, reinforcement and formwork for building the stairs are NOT included. Quantities exclude the front overhang of treads. For wooden treads: order 16 pieces about 104 cm wide (depth = 28 cm plus overhang), plus the landing and top step. Wasted area does not tell you how many boards or tiles fit: ask the supplier to plan the cuts. Extra handrails along walls, landing side skirting, fixings, varnish and labour are not included. Measure on site before ordering.</small></section></div>
+</details>
+<details class="acc" name="acc"><summary>Exterior and garage doors</summary>
+<div class="one" id="doors"><section><div class="wrap"><table><thead><tr><th>Use</th><th>Item</th><th>Price, zł (gross)</th></tr></thead><tbody id="drows"></tbody></table></div><div id="dres" aria-live="polite" style="margin-top:12px"></div><small>Front door: your price of about 25000 zł with installation replaces the earlier shop-based estimate for all three price levels; the DB 107 and sidelight notes below no longer set its price. Windows and sliding terrace doors are NOT counted. Gross estimates, checked on shop pages 29.11.2026, not quotes. DB 107: todom.pl 9720 zł (8% VAT, only with company fitting, fitting 864 zł); 11070 zł without fitting. No sidelight price found: surcharge is my assumption. Wikęd: 3075 zł is for the SMOOTH right-hand 26c, not the pressed version; check hand and hardware. Garage: olb24.pl 9948 zł is white RAL 9016 Silkgrain without drive or delivery; low 8668 zł is matt Titan Metallic. RAL 7016 matt was not found. Drive figures are surcharges whose VAT is not labelled. High prices include my assumptions. Delivery, removal of old doors, finishing and wiring are not included.</small></section></div>
+</details>
+<script>
+const AREAS=[['net','Walls, openings deducted, m²',242.1],['gross','Walls, openings not deducted, m²',305.8],['soffit','Undersides, m²',7.1],['rev','Reveals length, m',102.2],['depth','Reveal depth, m',0.2],['plm','Plinth length, m',45.6],['plh','Plinth height, m',0.5],['waste','Waste for main and plinth boards, %',8],['sill','Window sills, m',14],['clink','Clinker area, m²',7.8],['months','Scaffold rental, months',2]];
+const SET=[['vatM','VAT to ADD to material prices, %',0],['vatL','VAT on labour and scaffolding, %',8],['res','Reserve, %',10],['basis','Contractor charges main work on',0,['Openings deducted','Openings not deducted']]];
+const up=Math.ceil, plA=a=>a.plm*a.plh, board=a=>Math.max(0,a.net-plA(a)+a.soffit), revA=a=>a.rev*a.depth, plaster=a=>board(a)+revA(a), all=a=>a.net+a.soffit+revA(a), w=a=>1+a.waste/100;
+// [id, name, unit, quantity(areas), low, high, assumed]
+const GROUPS=[
+{id:'mat',title:'4. Materials',vat:'vatM',on:true,items:[
+['eps','Graphite styrofoam 20 cm','m²',a=>up(board(a)*w(a)),50,85],
+['eps3','Styrofoam for reveals 3 cm','m²',a=>up(revA(a)*1.12),8,14,1],
+['xps','Plinth boards 15 cm','m²',a=>up(plA(a)*w(a)),80,160],
+['ad1','Adhesive for boards, 25 kg','bags',a=>up(all(a)*5/25),25,40],
+['ad2','Adhesive for mesh, 25 kg','bags',a=>up(all(a)*5/25),28,45,1],
+['mesh','Reinforcing mesh 160 g (50 m² rolls)','m²',a=>up(all(a)*1.15/50)*50,3.5,6],
+['anch','Wall anchors with caps','pcs',a=>up(Math.max(0,a.net-plA(a))*6*1.05/100)*100,1.5,2.5],
+['pr1','Wall primer','l',a=>Math.round(60*all(a)/269.2),6,10,1],
+['pr2','Primer under plaster','kg',a=>Math.round(80*all(a)/269.2),10,15],
+['plas','Silicone plaster, 25 kg','buckets',a=>up(plaster(a)*2.5*1.05/25),200,290],
+['mos','Plinth mosaic plaster, 25 kg','buckets',a=>up(plA(a)*4/25),180,320],
+['start','Start profile','m',a=>up(a.plm*1.05),12,22,1],
+['bead','Corner beads with mesh','m',a=>up(175*a.rev/102.2),3,6,1],
+['winp','Window connection profile','m',a=>up(a.rev*1.07),5,10,1],
+['drip','Drip profile','m',a=>35,6,12,1],
+['foam','Foam / foam adhesive','cans',a=>12,35,55,1],
+['misc','Tape, film and small items','set',a=>1,500,1200,1],
+['sills','External window sills','m',a=>a.sill,45,110]]},
+{id:'lab',title:'5. Labour and scaffolding (prices before VAT)',vat:'vatL',on:true,items:[
+['work','Insulation and plaster work','m²',a=>up((a.basis==1?a.gross:a.net)+a.soffit),110,170],
+['revl','Reveals work','m',a=>up(a.rev),40,80],
+['sillf','Window sill fitting','m',a=>a.sill,88,114],
+['scr','Scaffold rental','m²·month',a=>up(a.gross)*a.months,6,16],
+['sca','Scaffold assembly and removal','m²',a=>up(a.gross),20,35],
+['sct','Scaffold transport','set',a=>1,300,800,1]]},
+{id:'cl',title:'6. Option: clinker',on:false,items:[
+['slip','Cerrad Piatto Sand slips (+10%, full 0.48 m² packs; no corner pieces)','m²',a=>+(up(a.clink*1.1/0.48)*0.48).toFixed(2),80,98,0,'vatM'],
+['clad','Clinker adhesive and grout','set',a=>a.clink>0?1:0,250,450,1,'vatM'],
+['cllab','Clinker laying work (before VAT)','m²',a=>a.clink,130,250,0,'vatL']]},
+{id:'pa',title:'7. Option: paint (usually not needed on tinted silicone plaster)',on:false,items:[
+['paint','Silicone facade paint, 10 l (two coats)','buckets',a=>up(plaster(a)*0.35/10),180,460,0,'vatM'],
+['plab','Painting work: enter your price (before VAT)','m²',a=>up(plaster(a)),0,0,1,'vatL']]}];
+const ITEMS=GROUPS.flatMap(g=>g.items.map(i=>({g,id:i[0],name:i[1],unit:i[2],q:i[3],lo:i[4],hi:i[5],as:i[6],vat:i[7]||g.vat})));
+const KEY='facadeCalc.v1', $=id=>document.getElementById(id), mid=i=>+(((i.lo+i.hi)/2).toFixed(2));
+const fresh=()=>({in:{},a:{},q:{},p:{},use:{},on:{},preset:1,offer:''});
+let st=fresh(); try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+const price=i=>st.p[i.id]??[i.lo,mid(i),i.hi][st.preset];
+const num=v=>Math.max(0,parseFloat(v)||0);
+const vals=()=>Object.fromEntries([...AREAS,...SET].map(([k,,d])=>[k,st.a[k]??d]));
+const zl=v=>Math.round(v).toLocaleString('pl-PL')+' zł';
+function field([k,label,def,opts],box){const l=document.createElement('label');l.className='f';l.textContent=label;
+ const el=document.createElement(opts?'select':'input');el.id='a_'+k;
+ if(opts)opts.forEach((o,n)=>el.add(new Option(o,n)));else{el.type='number';el.min=0;el.step='any'}
+ el.oninput=()=>{if(el.value==='')delete st.a[k];else st.a[k]=num(el.value);calc()};el.onchange=()=>calc();l.append(el);box.append(l)}
+AREAS.forEach(f=>field(f,$('areas')));SET.forEach(f=>field(f,$('settings')));
+for(const g of GROUPS){const s=document.createElement('section');
+ s.innerHTML=`<h2>${g.title}</h2><label class="opt"><input type="checkbox" id="g_${g.id}"> Include in total</label><div class="wrap"><table><thead><tr><th>Use</th><th>Item</th><th>Quantity</th><th>Price per unit, zł</th><th style="text-align:right">Cost before added VAT</th></tr></thead><tbody></tbody></table></div>`;
+ $('groups').append(s);
+ for(const i of ITEMS.filter(i=>i.g===g)){const tr=document.createElement('tr');tr.id='r_'+i.id;
+  tr.innerHTML=`<td><input type="checkbox" aria-label="Use ${i.name}"></td><td>${i.name}${i.as?' ★':''}<small>${i.unit}</small></td><td><input type="number" min="0" step="any" aria-label="Quantity: ${i.name}"></td><td><input type="number" min="0" step="any" aria-label="Price: ${i.name}"></td><td class="c"></td>`;
+  s.querySelector('tbody').append(tr);const [u,q,p]=tr.querySelectorAll('input');
+  u.onchange=()=>{st.use[i.id]=u.checked;calc()};
+  for(const [el,m] of [[q,'q'],[p,'p']]){el.oninput=()=>{if(el.value==='')delete st[m][i.id];else st[m][i.id]=num(el.value);calc()};el.onchange=()=>calc()}}
+ $('g_'+g.id).onchange=e=>{st.on[g.id]=e.target.checked;calc()}}
+const put=(el,v)=>{if(el!==document.activeElement)el.value=v};
+function whole(){if(!window.puttyResult||!window.floorResult||!window.doorResult)return;const v=[window.result,window.puttyResult.cost,window.paintResult.cost,window.floorResult.floors,window.floorResult.stairs,window.doorResult.cost];v.push(v.reduce((a,b)=>a+b,0));window.wholeResult=v;
+ $('whole').innerHTML=v.map((x,n)=>`<div class="sum"><span>${["Facade", "Interior putty", "Interior painting", "Floors", "Stairs and railing", "Exterior and garage doors", "Total of all six"][n]}</span><b>${zl(x)}</b></div>`).join('')}
+function calc(){const a=vals(),sub={},vat={};
+ for(const [k] of [...AREAS,...SET]){put($('a_'+k),a[k]);$('a_'+k).classList.toggle('changed',k in st.a)}
+ for(const g of GROUPS){sub[g.id]=0;vat[g.id]=0;$('g_'+g.id).checked=st.on[g.id]??g.on}
+ for(const i of ITEMS){const tr=$('r_'+i.id),[u,q,p]=tr.querySelectorAll('input'),use=st.use[i.id]??true,on=st.on[i.g.id]??i.g.on;
+  const qty=st.q[i.id]??i.q(a),c=qty*price(i);u.checked=use;put(q,qty);put(p,price(i));q.classList.toggle('changed',i.id in st.q);p.classList.toggle('changed',i.id in st.p);
+  tr.classList.toggle('off',!use||!on);tr.lastElementChild.textContent=zl(c);if(use){sub[i.g.id]+=c;vat[i.g.id]+=c*a[i.vat]/100}}
+ let before=0,tax=0,res=0;const lines=[];
+ for(const [id,name] of [['mat','Materials'],['lab','Labour and scaffolding'],['cl','Clinker'],['pa','Paint']]){
+  if(!(st.on[id]??GROUPS.find(g=>g.id===id).on))continue;
+  before+=sub[id];tax+=vat[id];if(id==='mat'||id==='lab')res+=(sub[id]+vat[id])*a.res/100;lines.push([name+' (with VAT settings)',sub[id]+vat[id]])}
+ const total=before+tax+res;lines.push([`Reserve ${a.res}% (materials and labour only)`,res],['of which VAT added',tax]);
+ $('total').textContent=zl(total);$('perm2').textContent=a.net>0?`${zl(total/a.net)} per m² of wall (openings deducted)`:'';
+ $('summary').innerHTML=lines.map(([n,v])=>`<div class="sum"><span>${n}</span><b>${zl(v)}</b></div>`).join('');
+ put($('offer'),st.offer);const o=num(st.offer);$('diff').textContent=o?`The offer is ${zl(Math.abs(o-total))} ${o>total?'above':'below'} your estimate.`:'';
+ try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+ window.result=total;whole()}
+$('offer').oninput=e=>{st.offer=e.target.value;calc()};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{st.preset=+b.dataset.preset;st.p={};calc()});
+$('local').onclick=()=>{st.p.work=131;st.p.sillf=103;calc()};
+$('reset').onclick=()=>{if(confirm('Delete all your entries and go back to the starting values?')){st=fresh();calc()}};
+const P3={primp:[70,95,125],paintp:[110,150,330],paintlab:[20,26,30],pprice:[40,52.5,65],plabour:[40,47.5,55],tp:[60,105,150],pp:[36,58,80],ulp:[5,11,18],skp:[5,15,25],glp:[45,70,90],ltile:[112,126,148],lpan:[35,43.5,45],lsk:[20,27,35],swood:[10000,13000,18000]}, RAIL=[1050,1300,1600];
+const dflt=(k,d)=>P3[k]?P3[k][st.preset]:d;
+const ROOMS=[["1/9 Garaż", 48.6, 35.4], ["1/6 Pomieszczenie gospodarcze", 24.2, 6.3], ["1/7 Kotłownia", 16.5, 3.2], ["1/8 Łazienka", 19.2, 3.6], ["1/5 Pokój", 30.7, 9.0], ["1/2 Komunikacja + 1/3 Kuchnia + spiżarnia + 1/4 Pokój dzienny + jadalnia", 85.5, 50.7], ["1/1 Wiatrołap", 24.0, 6.2], ["2/7 Pralnia", 20.1, 4.2], ["2/6 Łazienka", 41.9, 15.7], ["2/8 Salonik", 48.4, 42.9], ["2/1 Komunikacja", 27.1, 14.9], ["2/5 Pokój", 37.9, 16.7], ["2/2 Pokój", 38.3, 16.0], ["2/4 Pokój", 38.6, 22.9], ["2/3 Garderoba", 22.3, 6.6]].concat([["Window and outside-door reveals inside (92.8 m × 0.25 m, assumed depth)",23.2,0]]);
+const PF=[['cons',1],['coats',2],['pw',10],['bag',20],['pprice',''],['plabour','']], PL=["Consumption per coat, kg/m²", "Number of coats", "Waste, %", "Bag size, kg", "Price per bag, zł (enter yours)", "Labour per m², zł"], PR=["Wall area", "Ceiling area", "Total area to putty", "Putty needed", "Bags to buy", "Putty cost", "Putty labour", "Putty total (material + labour)"];
+ROOMS.forEach(([name,wa,ce],n)=>{const tr=document.createElement('tr');
+ tr.innerHTML=`<td>${name}</td>`+[['w',wa],['c',ce]].map(([k])=>`<td><input type="checkbox" id="u${k}${n}" aria-label="${name}"></td><td><input type="number" min="0" step="any" id="v${k}${n}" aria-label="${name}"></td>`).join('');
+ $('rooms').append(tr)});
+PF.forEach(([k],n)=>{const l=document.createElement('label');l.className='f';l.textContent=PL[n];const e=document.createElement('input');e.type='number';e.min=0;e.step='any';e.id='p_'+k;l.append(e);$('pfields').append(l)});
+const QF=[['nprim',1],['ncoat',2],['covp',10],['covf',10],['qw',10],['extra',0],['primp',''],['paintp',''],['paintlab','']];
+QF.forEach(([k],n)=>{const l=document.createElement('label');l.className='f';l.textContent=["Primer coats", "Paint coats", "Primer coverage, m²/l per coat", "Paint coverage, m²/l per coat", "Paint and primer waste, %", "Extra area to paint without putty, m²", "Primer price per 10 l, zł", "Paint price per 10 l, zł", "Painting labour incl. priming, zł/m²"][n];const e=document.createElement('input');e.type='number';e.min=0;e.step='any';e.id='p_'+k;l.append(e);$('qfields').append(l)});
+function putty(){const sum={w:0,c:0};
+ ROOMS.forEach(([name,wa,ce],n)=>{for(const [k,def] of [['w',wa],['c',ce]]){const u=$('u'+k+n),v=$('v'+k+n),id=k+n;
+  u.checked=st.in['u'+id]??(k==='w'&&!name.startsWith('1/9')&&n<ROOMS.length-1);const val=st.in['v'+id]??def;put(v,val);v.classList.toggle('changed',('v'+id) in st.in);if(u.checked)sum[k]+=num(val)}});
+ const p={};for(const [k,d] of [...PF,...QF]){p[k]=st.in[k]??dflt(k,d);put($('p_'+k),p[k])}
+ const area=sum.w+sum.c,kg=area*num(p.cons)*num(p.coats)*(1+num(p.pw)/100),bags=num(p.bag)>0?Math.ceil(kg/num(p.bag)-1e-9):0,m=v=>v.toFixed(1)+' m²';
+ const out=[m(sum.w),m(sum.c),m(area),Math.ceil(kg)+' kg',bags,zl(bags*num(p.pprice)),zl(area*num(p.plabour)),zl(bags*num(p.pprice)+area*num(p.plabour))];
+ $('pres').innerHTML=out.map((v,n)=>`<div class="sum"><span>${PR[n]}</span><b>${v}</b></div>`).join('');
+ const pa=area+num(p.extra),lit=(coats,cov)=>num(cov)>0?pa*num(coats)/num(cov)*(1+num(p.qw)/100):0,lp=lit(p.nprim,p.covp),lf=lit(p.ncoat,p.covf),cp=Math.ceil(lp/10-1e-9),cf=Math.ceil(lf/10-1e-9),pm=cp*num(p.primp)+cf*num(p.paintp),pw=pa*num(p.paintlab);
+ $('qres').innerHTML=[m(pa),`${Math.ceil(lp)} l / ${cp}`,`${Math.ceil(lf)} l / ${cf}`,zl(pm),zl(pw),zl(pm+pw)].map((v,n)=>`<div class="sum"><span>${["Area to paint", "Primer needed / 10 l cans", "Paint needed / 10 l cans", "Primer and paint cost", "Painting labour", "Painting total"][n]}</span><b>${v}</b></div>`).join('');
+ window.paintResult={pa,cp,cf,cost:pm+pw};
+ window.puttyResult={area,kg,bags,cost:bags*num(p.pprice)+area*num(p.plabour)};whole();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+$('putty').addEventListener('input',e=>{const el=e.target,id=el.id.startsWith('p_')?el.id.slice(2):el.id;if(el.type==='checkbox')st.in[id]=el.checked;else if(el.value==='')delete st.in[id];else st.in[id]=num(el.value);putty()});
+$('putty').addEventListener('change',putty);
+$('reset').addEventListener('click',()=>putty());
+calc();putty();
+const FL=[["1/1 Wiatrołap", 6.2, "6.2", 6.2, 1, 7.2], ["1/2 Komunikacja", 2.4, "53.8 (1/2+1/3+1/4)", 2.4, 2, 30.3], ["1/3 Kuchnia + spiżarnia", 11.4, "↑", 11.4, 1, 0], ["1/4 Pokój dzienny + jadalnia", 36.6, "↑", 36.6, 2, 0], ["1/5 Pokój", 9.0, "9.0", 9.0, 2, 11.1], ["1/6 Pomieszczenie gospodarcze", 6.3, "6.3", 6.3, 1, 8.2], ["1/7 Kotłownia", 3.2, "3.2", 3.2, 1, 5.6], ["1/8 Łazienka", 4.2, "4.2", 4.2, 1, 6.3], ["1/9 Garaż", 35.5, "35.4", 35.4, 0, 19.1], ["2/1 Komunikacja", 11.2, "8.2", 8.2, 2, 8.7], ["2/2 Pokój", 14.7, "15.3", 15.3, 2, 14.3], ["2/3 Garderoba", 5.0, "6.0", 6.0, 2, 9.2], ["2/4 Pokój", 17.0, "21.0", 21.0, 2, 16.2], ["2/5 Pokój", 15.5, "15.9", 15.9, 2, 13.4], ["2/6 Łazienka", 11.6, "14.0", 14.0, 1, 16.4], ["2/7 Pralnia", 4.2, "4.2", 4.2, 1, 6.9], ["2/8 Salonik", 19.4, "35.9", 35.9, 2, 23.7]], SQ=[4.66, 2.46, 0.32, 3.11, 0.4, 20.0, 5.3, 4.5], COV=["None", "Tiles", "Panels / wood"], SN=["16 treads 104 × 28 cm, m²", "Landing 112 × 220 cm, m²", "Top step 116 × 28 cm, m²", "17 risers 104 × 17.6 cm, m²", "2 upper risers 116 cm (17.6 and 17.2 cm), m²", "Stair nosing / edge, m", "Sloped side skirting, one side of the flight, m", "Railing / balustrade at the stair opening, m"];
+const FF=[['wt',10],['wp',7],['wu',5],['tk',4],['tb',25],['tp',''],['pp',''],['ulp',''],['skp',''],['glp',''],['ltile',''],['lpan',''],['lsk',''],['swood','']], SF=[['sw',15],['sk',5]];
+const inp=(id,label)=>`<input type="number" min="0" step="any" id="${id}" aria-label="${label}">`;
+FL.forEach((r,n)=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${inp('f_a'+n,r[0])}</td><td><select id="f_c${n}" aria-label="${r[0]}">${COV.map((c,k)=>`<option value="${k}">${c}</option>`).join('')}</select></td><td>${inp('f_s'+n,r[0])}</td>`;$('frows').append(tr)});
+SN.forEach((name,n)=>{const tr=document.createElement('tr');tr.innerHTML=`<td><input type="checkbox" id="f_u${n}" aria-label="${name}"></td><td>${name}</td><td>${inp('f_q'+n,name)}</td><td>${inp('f_r'+n,name)}</td><td class="c" id="sc${n}"></td>`;$('srows').append(tr)});
+for(const [list,labels,box] of [[FF,["Waste for tiles, %", "Waste for panels, %", "Waste for underlay and skirting, %", "Tile adhesive, kg/m²", "Adhesive bag, kg", "Tile price, zł/m²", "Panel price, zł/m²", "Underlay price, zł/m²", "Skirting price, zł/m", "Tile adhesive price per bag, zł", "Tile laying labour, zł/m²", "Panel laying labour, zł/m²", "Skirting fitting, zł/m", "Wood stair finish, supplied and fitted, without railing, zł (set 0 if you price the rows)"],'ffields'],[SF,["Waste, %", "Adhesive for stair tiles, kg/m²"],'sfields']])list.forEach(([k],n)=>{const l=document.createElement('label');l.className='f';l.textContent=labels[n];l.insertAdjacentHTML('beforeend',inp('f_'+k,labels[n]));$(box).append(l)});
+function floors(){const get=(id,d)=>{const el=$(id),v=st.in[id]??d;put(el,v);el.classList.toggle('changed',id in st.in);return num(v)};
+ const o={};for(const [k,d] of [...FF,...SF])o[k]=get('f_'+k,dflt(k,d));
+ let tile=0,pan=0,sk=0,g=0,u=0;FL.forEach((r,n)=>{const a=get('f_a'+n,r[3]),c=get('f_c'+n,r[4]),s=get('f_s'+n,r[5]);if(c==1)tile+=a;if(c==2)pan+=a;if(c)sk+=s;if(r[0][0]=='1')g+=r[1];else u+=r[1]});
+ const m=v=>v.toFixed(1)+' m²',buyT=tile*(1+o.wt/100),buyP=pan*(1+o.wp/100),bags=k=>o.tb>0?Math.ceil(k/o.tb-1e-9):0,glue=tile*o.tk,skm=sk*(1+o.wu/100),fm=buyT*o.tp+buyP*o.pp+pan*(1+o.wu/100)*o.ulp+skm*o.skp+bags(glue)*o.glp,fl=tile*o.ltile+pan*o.lpan+sk*o.lsk;
+ const show=(box,labels,vals)=>$(box).innerHTML=vals.map((v,n)=>`<div class="sum"><span>${labels[n]}</span><b>${v}</b></div>`).join('');
+ show('fres',["Floor area: ground floor (plan)", "Floor area: attic (plan)", "Tiled area / tiles to buy", "Panel area / panels to buy", "Underlay to buy", "Skirting to buy", "Floor tile adhesive", "Floor materials", "Floor labour", "Floors total"],[m(g),m(u),m(tile)+' / '+m(buyT),m(pan)+' / '+m(buyP),m(pan*(1+o.wu/100)),(sk*(1+o.wu/100)).toFixed(1)+' m',`${Math.ceil(glue)} kg = ${bags(glue)} bags`,zl(fm),zl(fl),zl(fm+fl)]);
+ let walk=0,rise=0,cost=0;SQ.forEach((d,n)=>{const el=$('f_u'+n),use=st.in['f_u'+n]??true;el.checked=use;const q=get('f_q'+n,d),c=q*get('f_r'+n,n===7?RAIL[st.preset]:'');$('sc'+n).textContent=c?zl(c):'—';if(!use)return;cost+=c;if(n<3)walk+=q;else if(n<5)rise+=q});
+ const sg=(walk+rise)*o.sk;show('sres',["Walking surfaces (treads, landing, top step)", "Risers", "Surface to buy, with waste", "Tile adhesive, if tiling (bags use the size above)", "Stairs total (wood finish + priced rows)"],[m(walk),m(rise),m((walk+rise)*(1+o.sw/100)),`${Math.ceil(sg)} kg = ${bags(sg)} bags`,zl(cost+o.swood)]);
+ window.floorResult={g,u,tile,pan,sk,walk,rise,cost,floors:fm+fl,stairs:cost+o.swood};whole();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const fset=e=>{const el=e.target;if(el.type==='checkbox')st.in[el.id]=el.checked;else if(el.value==='')delete st.in[el.id];else st.in[el.id]=num(el.value);floors()};
+$('floors').addEventListener('input',fset);$('floors').addEventListener('change',()=>floors());
+$('reset').addEventListener('click',()=>floors());floors();
+document.querySelectorAll('[data-preset],#local').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.preset!==undefined){for(const k in P3){delete st.in[k];delete st.in['f_'+k]}delete st.in.f_r7}putty();floors();whole()}));
+const DP=[[25000,25000,25000],[0,0,0],[0,0,0],[3075,3075,3500],[736,736,900],[8668,9948,12000],[1627,2023,2228],[800,1500,2000]], WORK=[2,4,7];
+["Front door Dz1: Barański DB 107, your price incl. installation and sidelight", "Dz1: sidelight (included in your price)", "Dz1: installation (included in your price)", "Side door Dz2: Wikęd BASIC 3.0, 26c, size 90", "Dz2: installation", "Garage door: Hörmann LPU 67 Thermo, about 4.85 × 2.25 m", "Garage door drive", "Garage door installation"].forEach((name,n)=>{const tr=document.createElement('tr');tr.innerHTML=`<td><input type="checkbox" id="d_u${n}" aria-label="${name}"></td><td>${name}</td><td><input type="number" min="0" step="any" id="d_p${n}" aria-label="${name}" style="width:130px"></td>`;$('drows').append(tr)});
+function doors(){let goods=0,work=0,off=0;DP.forEach((d,n)=>{const u=$('d_u'+n),e=$('d_p'+n),id='d_p'+n,v=st.in[id]??d[st.preset];u.checked=st.in['d_u'+n]??true;put(e,v);e.classList.toggle('changed',id in st.in);if(!u.checked)return;if(WORK.includes(n))work+=num(v);else goods+=num(v)});
+ $('dres').innerHTML=[goods,work,goods+work+off].map((v,n)=>`<div class="sum"><span>${["Doors and drive", "Installation work", "Total doors"][n]}</span><b>${zl(v)}</b></div>`).join('');
+ window.doorResult={goods,work,off,cost:goods+work+off};whole();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+$('doors').addEventListener('input',e=>{const el=e.target;if(el.type==='checkbox')st.in[el.id]=el.checked;else if(el.value==='')delete st.in[el.id];else st.in[el.id]=num(el.value);doors()});
+$('doors').addEventListener('change',()=>doors());
+$('reset').addEventListener('click',()=>doors());
+document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{for(let n=0;n<8;n++)delete st.in['d_p'+n];doors()}));
+doors();
+const ACC=[...document.querySelectorAll('.acc')];ACC.forEach(d=>d.addEventListener('toggle',()=>{if(d.open)ACC.forEach(o=>{if(o!==d)o.open=false})}));
+</script></body></html>
