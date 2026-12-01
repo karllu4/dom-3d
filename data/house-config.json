@@ -50,7 +50,7 @@
     { "id": "02b", "level": "parter", "kind": "window", "rect": [0.0, 8.179, 0.442, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [8.179, 9.407], "catalog": "#2 1130x1605(+30), corner window" },
     { "id": "Dz1", "level": "parter", "kind": "entrance", "rect": [4.90, 9.157, 6.50, 9.597], "sill": 0.0, "head": 2.13, "frame": "caramel", "panes": 0, "catalog": "front door 90/200 + sidelight W1 52/213",
       "door": { "model": "Barański DB 107 (linia Retro), 3 raised panels, sidelight with X glazing bars", "color": "#2f4a68", "colorName": "RAL 5011",
-                "leaf": [4.94, 5.92], "hinge": "start", "swing": "out", "sidelight": [5.97, 6.45],
+                "leaf": [4.94, 5.92], "hinge": "start", "swing": "in", "sidelight": [5.97, 6.45],
                 "temporary": { "leaf": [4.94, 5.92], "hinge": "end", "swing": "out" } } },
     { "id": "Dz2", "level": "parter", "kind": "extdoor", "rect": [11.88, 0.601, 12.938, 1.037], "sill": 0.0, "head": 2.086, "frame": "caramel", "panes": 0, "catalog": "Wikęd BASIC 3.0 Tłoczone 26c, size 90 (opening 1056x2086), antracyt",
       "door": { "model": "Wikęd BASIC 3.0 Tłoczone 26c", "design": "grooves", "color": "#3b3e42", "colorName": "antracyt (roof colour)", "leaf": [11.95, 12.868], "hinge": "start", "swing": "out" } },

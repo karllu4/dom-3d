@@ -1217,7 +1217,7 @@ function buildDoor(g: THREE.Group, o: OpeningJ, mats: Materials, inside: (x: num
   // four hinges on the hinge edge, at 32 / 83 / 134 / 184 cm (local x = 0 is the pivot)
   for (const yy of [0.32, 0.83, 1.34, 1.84]) {
     const hinge = mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), brass);
-    hinge.position.set(0.012, yy, -nIn * (T / 2 + 0.012));
+    hinge.position.set(0.012, yy, (d.swing === 'out' ? -nIn : nIn) * (T / 2 + 0.012));   // on the face the door swings to
     leaf.add(hinge);
   }
   // leaf local +X must point along the wall from the hinge; local +Z must be the plan normal axis
