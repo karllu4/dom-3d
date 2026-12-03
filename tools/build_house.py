@@ -17,7 +17,7 @@ from shapely.ops import unary_union, polygonize
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PT = 25.4 / 72 / 10            # metres per PDF point at 1:100 (0.0352778)
 WALL_STROKE = 1.44
-GAP = 4.5                      # pt; dangling wall lines are extended up to this to close drafting gaps
+GAP = 4.5                      # pt; dangling wall lines are extended up to this to close drafting gaps (config 'gapPt' overrides)
 HOUSES = os.path.join(ROOT, 'houses')
 OUT = os.path.join(ROOT, 'public', 'houses')
 cfg = ORIGIN = None            # set per house by main(); ORIGIN = ground-floor sheet point that is model (0,0)
@@ -43,6 +43,7 @@ def extract_walls(pdf, off):
     segs = [((snap(a[0]), snap(a[1])), (snap(b[0]), snap(b[1]))) for a, b in lines]
     segs = [s for s in segs if s[0] != s[1]]
     deg = Counter(p for s in segs for p in s)
+    gap = cfg.get('gapPt', GAP) if cfg else GAP
     allgeom = MultiLineString([LineString(s) for s in segs])
     ext = []
     for a, b in segs:
@@ -51,7 +52,7 @@ def extract_walls(pdf, off):
         for end, sign, tgt in ((b, 1, b2), (a, -1, a2)):
             if deg[end] > 1:
                 continue
-            probe = LineString([end, (end[0] + sign * ux * GAP, end[1] + sign * uy * GAP)])
+            probe = LineString([end, (end[0] + sign * ux * gap, end[1] + sign * uy * gap)])
             hit = probe.intersection(allgeom.difference(LineString([a, b]).buffer(0.01)))
             if not hit.is_empty:
                 dmin = min(Point(end).distance(g) for g in getattr(hit, 'geoms', [hit]))
@@ -213,15 +214,16 @@ def build_roof(rc):
         across_x = abs(a) < abs(b)       # slope runs along y -> rafters are lines x = const
         lo, hi = (x0, x1) if across_x else (y0, y1)
         v = math.floor((lo - rf['offset']) / rf['spacing']) * rf['spacing'] + rf['offset']
-        while v <= hi:
-            if v >= lo:
+        # rafters.at: exact positions from the truss drawing (rafters running along y), instead of a regular spacing
+        positions = rf['at'] if across_x and 'at' in rf else [v + i * rf['spacing'] for i in range(int((hi - v) / rf['spacing']) + 2)]
+        for v in positions:
+            if lo <= v <= hi:
                 line = LineString([(v, y0 - 1), (v, y1 + 1)]) if across_x else LineString([(x0 - 1, v), (x1 + 1, v)])
                 inter = poly.intersection(line)
                 for seg in getattr(inter, 'geoms', [inter]):
                     if isinstance(seg, LineString) and seg.length > 0.25:
                         (ax, ay), (bx, by) = seg.coords[0], seg.coords[-1]
                         rafters.append({'p': [round(ax, 3), round(ay, 3), round(bx, 3), round(by, 3)], 'plane': f['plane']})
-            v += rf['spacing']
         # hips and valleys = diagonal edges of the faces (each shared by two faces)
         ring = f['outer']
         for i in range(len(ring)):
@@ -244,6 +246,10 @@ def build_roof(rc):
     ties = []
     tc = rc.get('ties')
     for lvl in (tc['levels'] if tc else []):
+        if 'at' in lvl:   # only these ties, with the length from the truss drawing (ridge parallel to x)
+            y0, y1 = lvl['ridgeAt'] - lvl['halfSpan'], lvl['ridgeAt'] + lvl['halfSpan']
+            ties += [{'p': [x, round(y0, 3), x, round(y1, 3)], 'z': lvl['z'], 'name': lvl['name']} for x in lvl['at']]
+            continue
         d = (lvl['ridgeZ'] - lvl['z']) / k              # half span at the tie underside
         along_y = lvl['ridgeAxis'] == 'y'               # ridge parallel to x -> rafters are x = const
         vs = set()
@@ -294,12 +300,13 @@ def build(hid):
     print(f'=== {hid}')
     plans = os.path.join(HOUSES, hid, cfg['plansDir'])      # absolute paths pass through unchanged
     out = {'name': cfg.get('name', hid), 'subtitle': cfg.get('subtitle', ''), 'view': cfg.get('view', {}), 'details': cfg.get('details', {}),
-           'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
-           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', [])}
+           'levels': [], 'openings': cfg['openings'], 'stairs': cfg.get('stairs'), 'outside': cfg['outside'],
+           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', []), **({'loftHatch': cfg['loftHatch']} if 'loftHatch' in cfg else {})}
     os.makedirs(os.path.join(out_dir, 'plans'), exist_ok=True)
-    st = cfg['stairs']
+    st = cfg.get('stairs')          # None: single-storey house, the attic is reached through a hatch
     ground_spaces = []   # (polygon, ceiling z) of ground-floor rooms, filled by the first level
-    stair_band = box(st['x0'], st['y0'], st['x0'] + st['tread'] * st['treads'], st['y1'])
+    stair_band = box(st['x0'], st['y0'], st['x0'] + st['tread'] * st['treads'], st['y1']) if st else Polygon()
+    void = rect(st['void']['rect']) if st else Polygon()
 
     for lv in cfg['levels']:
         walls, page = extract_walls(os.path.join(plans, lv['pdf']), lv['sheetOffsetPt'])
@@ -364,11 +371,10 @@ def build(hid):
                 print(f"  [{lv['id']}] unlabeled space area={sp.area:.2f} at {sp.representative_point().coords[0]}")
                 continue
             main_r = labels[0]
-            stair_cut = rect(st['void']['rect'])
             if lv['id'] == 'parter':
-                floor_g, ceil_g = sp, sp.difference(stair_cut)
+                floor_g, ceil_g = sp, sp.difference(void)
             else:
-                floor_g = sp.difference(unary_union([stair_cut, rect(st['landing']['rect']), rect(st['topStep']['rect'])]))
+                floor_g = sp.difference(unary_union([void, rect(st['landing']['rect']), rect(st['topStep']['rect'])])) if st else sp
                 ceil_g = Polygon()
             rooms.append({
                 'floor': [poly_json(p) for p in parts(floor_g) if p.area > 0.01],
@@ -610,10 +616,13 @@ def build(hid):
                         newp.append((pl, piece.difference(tri) if list(pl) == list(hpl) else piece))
                     newp.append(([float(Q[0]), float(Q[1]), float(Q[2])], tri))
                     pieces = newp
+            # the loft hatch is an opening in the planned ceiling: cut it out of the lining
+            lh = cfg.get('loftHatch')
             for pl, piece in pieces:
                 if piece.is_empty or piece.area < 0.01: continue
                 low = piece.intersection(halfplane_le(pl, (0, 0, ceil + drop)))     # plasterboard below 2.80
                 high = piece.difference(low)
+                if lh and abs(lh['ceilZ'] - ceil) < 0.01: high = high.difference(rect(lh['rect']))
                 slopes += [{'plane': pl, **poly_json(pp)} for pp in parts(low) if pp.area > 0.005]
                 flats += [poly_json(pp) for pp in parts(high) if pp.area > 0.005]
             # roof openings (hatch, roof windows) are holes in the roof faces; where such a hole lies over the flat ceiling,
@@ -661,7 +670,7 @@ def build(hid):
                         a_, b_ = bx - ax, by - ay                       # keep the half closer to lab
                         region = region.intersection(halfplane_le((a_, b_, -(a_ * mx + b_ * my)), (0, 0, 0)))
                     rc = lc['rooms'].get(lab['id'], {'style': 'downlights'})
-                    if li == 0:   # ground floor: no fixtures over the open stair well (no ceiling there)
+                    if li == 0 and cfg.get('stairs'):   # ground floor: no fixtures over the open stair well (no ceiling there)
                         region = region.difference(rect(cfg['stairs']['void']['rect']).buffer(0.35, join_style=2))
                     inner = region.buffer(-ins, join_style=2)
                     if inner.is_empty: inner = region.buffer(-0.25, join_style=2)

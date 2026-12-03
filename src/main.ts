@@ -9,6 +9,7 @@ import './style.css';
 import type { HouseJ } from './types';
 import { makeMaterials } from './materials';
 import { configureFacade, stylesFor, PAL_WALL, PAL_DOOR, PAL_GATE, applyFacadeUniforms, clinkerLayers, clinkerPair, CLINKER_DEFAULT, PAL_CLINKER } from './facade';
+import { LoftLadder } from './loftLadder';
 import type { FacadeStyle, Layer, Swatch } from './facade';
 import { buildHouse } from './house';
 import { Player } from './player';
@@ -285,9 +286,11 @@ async function main() {
   // attic ceiling layer: 0 = off (as built today), 1 = insulation only, 2 = finished plasterboard
   let finishMode = 0;
   const baseRoofH = hs.world.roofH;
+  if (!hs.finish) $('t-finish').style.display = 'none';
   const setFinish = (m: number, quiet = false) => {
+    if (!hs.finish) return;   // no attic ceiling planned for this house
     finishMode = m;
-    if (hs.finish) {
+    {
       hs.finish.wool.visible = m === 1; // finished: wool is behind the boards
       hs.finish.board.visible = m === 2;
       const tb = hs.roof.getObjectByName('timbers'); if (tb) tb.visible = m !== 2; // rafters are behind the boards
@@ -638,6 +641,8 @@ async function main() {
     composer.setSize(innerWidth, innerHeight);
   });
 
+  const ladders = hs.doors.filter((d): d is LoftLadder => d instanceof LoftLadder);
+  player.ladders = ladders;
   const nearestDoor = () => {
     let best = null as (typeof hs.doors)[number] | null, bd = 3.0;
     for (const d of hs.doors) {
@@ -698,8 +703,10 @@ async function main() {
       if (level.id !== lastLevel) { lastLevel = level.id; setPlan(state.plan); }
       const near = nearestDoor();
       const hint = $('hint');
-      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} door · ${near.label}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
-      hint.classList.toggle('hidden', !near);
+      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} ${near.noun ?? 'door'}${near.noun ? '' : ` · ${near.label}`}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
+      const climbing = ladders.map((l) => l.hint(player)).find(Boolean);
+      if (climbing) hint.textContent = climbing;
+      hint.classList.toggle('hidden', !near && !climbing);
       minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg);
       $('coords').textContent = `x ${player.pos.x.toFixed(2)}  y ${player.pos.y.toFixed(2)}  level ${player.feet >= 0 ? '+' : ''}${player.feet.toFixed(2)} m${player.crouch ? '  · crouching' : ''}${player.ghost ? '  · GHOST' : player.fly ? '  · FLYING' : ''}${navMode ? '  · NAV' : ''}`;
     }

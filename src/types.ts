@@ -90,20 +90,28 @@ export interface ViewJ {
 }
 /** As-built / facade geometry that the plans do not give. A house without a key simply does not get that feature. */
 export interface DetailsJ {
+  /** the house's own facade designs; replaces the built-in list */
+  designs?: import('./facade').FacadeStyle[];
   facadeSpans?: { front?: Spans; back?: Spans };
   clinker?: { label: string; boxes: { box: Rect; z: [number, number] }[] };
   entrance?: { facadeY: number; piers: [number, number]; atticFoam?: { x: [number, number]; z: [number, number] } };
   gutters?: { maxEaveZ?: number; downpipes?: { name: string; outlet: Pt; wall: Pt; z: number; floor?: number }[] };
 }
 
+/** Folding loft ladder: ceiling opening `rect`, hinged on one of its short sides; `run` = floor distance from the hinge to the ladder's foot. */
+export interface LoftHatchJ { rect: Rect; hinge: 'x0' | 'x1' | 'y0' | 'y1'; floorZ: number; ceilZ: number; run: number; boxHeight: number; label?: string;
+  /** boards on the collar ties you arrive on; `hole` = the part left open above the ladder. Without it the ladder cannot be climbed. */
+  deck?: { rect: Rect; hole: Rect; z: number } }
+
 export interface HouseJ {
+  loftHatch?: LoftHatchJ | null;
   name: string;
   subtitle?: string;
   view: ViewJ;
   details: DetailsJ;
   levels: LevelJ[];
   openings: OpeningJ[];
-  stairs: StairsJ;
+  stairs?: StairsJ | null;           // none in a single-storey house
   roof: RoofJ;
   outside: { groundZ: number; terraces: { name: string; rect: Rect; z: number; material?: 'sand' | 'gravel' }[] };
   spawn: { x: number; y: number; yawDeg: number };

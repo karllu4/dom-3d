@@ -4,6 +4,7 @@ import { flatGeometry, pointInPoly, prismGeometry, rectPoly, slopedGeometry, slo
 import { clipAboveRoof, roofClipDepthMaterial, TILE_GAUGE, TILE_GAUGE_RANGE, type Materials } from './materials';
 import { makeRoofHeight, roofGLSL } from './roof';
 import { World, solidFromPoly, solidFromRect, solidFromSegment, type Solid } from './physics';
+import { LoftLadder } from './loftLadder';
 
 export interface HouseScene {
   root: THREE.Group;
@@ -262,6 +263,7 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
   }
 
   buildStairs(h, mats, levels, world);
+  if (h.loftHatch) doors.push(new LoftLadder(levels['poddasze'], h.loftHatch, mats, world));
   const roof = buildRoof(h, mats);
   root.add(roof);
   buildOutside(h, mats, root, world);
@@ -650,6 +652,7 @@ function frameOnly(g: THREE.Group, o: OpeningJ, alongX: boolean, mats: Materials
 
 function buildStairs(h: HouseJ, mats: Materials, levels: Record<string, THREE.Group>, world: World) {
   const s = h.stairs;
+  if (!s) return;
   const g = levels['parter'];
   for (let i = 0; i < s.treads; i++) {
     const xa = s.x0 + i * s.tread, xb = xa + s.tread, top = (i + 1) * s.rise;
@@ -681,7 +684,7 @@ function buildStairs(h: HouseJ, mats: Materials, levels: Record<string, THREE.Gr
   world.solids.push(solidFromRect(T.rect, under, T.z, 'floor'));
   // The attic floor is a flat surface and the ground-floor ceiling another, so along the rim of the stair opening there was nothing between them
   // (an empty slot 2.93 .. 3.34). Close it with the slab's edge faces: thin concrete plates set into the slab, their visible faces on the rim.
-  const [vx0, vy0, , vy1] = h.stairs.void.rect;
+  const [vx0, vy0, , vy1] = s.void.rect;
   const slabLo = ceil0 + 0.005, slabHi = floor1 - 0.002, tb = 0.03;
   a.add(box(vx0, vy0 - tb, slabLo, T.rect[0], vy0, slabHi, mats.concrete));                 // front edge along the flight (hall side)
   a.add(box(vx0 - tb, vy0, slabLo, vx0, vy1, slabHi, mats.concrete));                       // west edge of the opening
@@ -955,7 +958,7 @@ function buildOutside(h: HouseJ, mats: Materials, root: THREE.Group, world: Worl
   }
 }
 
-export interface Openable { open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
+export interface Openable { noun?: string; open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
 
 /**
  * Sectional garage door (Hörmann-style): panels with horizontal ribs, closed = vertical just inside the

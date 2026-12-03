@@ -512,7 +512,7 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
     }
 
     // --- stair step lights: small LED bricks in the wall beside every 2nd tread
-    if (L.stairLights) {
+    if (L.stairLights && h.stairs) {
       const st = h.stairs;
       for (let i = 1; i < st.treads; i += 2) {
         const x = st.x0 + (i + 0.5) * st.tread, z = (i + 1) * st.rise + 0.25;

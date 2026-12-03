@@ -32,6 +32,8 @@ export function solidFromSegment(a: Pt, b: Pt, thick: number, z0: number, z1: nu
 export class World {
   solids: Solid[] = [];
   roofH: (x: number, y: number) => number = () => -Infinity;
+  /** above this height (a loft deck) the bare roof limits headroom, not the attic ceiling lining */
+  loft?: { z: number; roofH: (x: number, y: number) => number };
 
   /** Highest support under (x, y) reachable from `feet`; -Infinity if none. */
   groundAt(x: number, y: number, feet: number): number {
@@ -95,7 +97,7 @@ export class World {
 
   /** True if the sloped roof is too low for a body standing at (x, y). */
   headBlocked(x: number, y: number, feet: number, height: number): boolean {
-    const h = this.roofH(x, y);
+    const h = this.loft && feet >= this.loft.z ? this.loft.roofH(x, y) : this.roofH(x, y);
     return h > feet && h < feet + height;
   }
 }

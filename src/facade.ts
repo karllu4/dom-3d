@@ -64,7 +64,8 @@ export function configureFacade(h: HouseJ) {
 
 /** The designs this house can show: those that need clinker places or facade spans only if the house defines them. */
 export function stylesFor(h: HouseJ): FacadeStyle[] {
-  const { clinker, facadeSpans } = h.details;
+  const { clinker, facadeSpans, designs } = h.details;
+  if (designs?.length) return designs;
   return FACADE_STYLES.filter((s) => (!s.clinker || clinker) && s.layers.every((l) => l.span === 'all' || facadeSpans));
 }
 
