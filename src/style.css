@@ -173,3 +173,8 @@ body.menu-open #sim-time { display: none; }
 
 #picks { position: fixed; left: 12px; bottom: 12px; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(20,22,26,.82); color: #fff; font: 12px/1.45 ui-monospace, monospace; border-radius: 8px; white-space: pre-wrap; pointer-events: none; z-index: 20; }
 #picks.hidden { display: none; }
+
+#houses { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+#houses.hidden { display: none; }
+#houses a { padding: 4px 10px; border: 1px solid currentColor; border-radius: 6px; color: inherit; text-decoration: none; opacity: .7; }
+#houses a.on { opacity: 1; font-weight: 600; }

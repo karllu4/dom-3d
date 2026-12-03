@@ -106,8 +106,8 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
           }
           if (f.hood) {   // slim anthracite chimney hood on the wall above
             const wx = x0, hw2 = alongY ? 0.0 : 0.0; void hw2;
-            if (alongY) { box(wx, hy - 0.45, 1.55, wx + 0.5, hy + 0.45, 1.62, anth); box(wx, hy - 0.15, 1.62, wx + 0.25, hy + 0.15, 2.93, anth); }
-            else { box(hx - 0.45, y1 - 0.5, 1.55, hx + 0.45, y1, 1.62, anth); box(hx - 0.15, y1 - 0.25, 1.62, hx + 0.15, y1, 2.93, anth); }
+            if (alongY) { box(wx, hy - 0.45, 1.55, wx + 0.5, hy + 0.45, 1.62, anth); box(wx, hy - 0.15, 1.62, wx + 0.25, hy + 0.15, h.levels[0].wallZ[1], anth); }
+            else { box(hx - 0.45, y1 - 0.5, 1.55, hx + 0.45, y1, 1.62, anth); box(hx - 0.15, y1 - 0.25, 1.62, hx + 0.15, y1, h.levels[0].wallZ[1], anth); }
           }
         }
         block(r!, H);

@@ -1,27 +1,19 @@
 // Simulated walking with fixed time steps (independent of render speed). Reports where the player ends up.
+// Usage: node tools/walktest.mjs [url] [house-id]      cases: houses/<id>/walktest.json = [name, x, y, feet, yaw, seconds walking forward, open front door first]
 import { chromePath } from './chrome.mjs';
 import { chromium } from 'playwright-core';
 import os from 'node:os';
 import path from 'node:path';
+import fs from 'node:fs';
+const base = process.argv[2] ?? 'http://localhost:5173/';
+const house = process.argv[3] ?? 'korlandy';
+const tests = JSON.parse(fs.readFileSync(new URL(`../houses/${house}/walktest.json`, import.meta.url), 'utf8'));
 const exe = chromePath();
 const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(process.argv[2] ?? 'http://localhost:5173/');
+await page.goto(`${base}?house=${house}`);
 await page.waitForFunction(() => window.dom3d);
-// [name, start x, y, feet, yaw, seconds walking forward, open front door first]
-const tests = [
-  ['front door CLOSED blocks', 5.45, 11.0, -0.02, 0, 3, false],
-  ['front door open -> into hall', 5.45, 11.0, -0.02, 0, 3, true],
-  ['hall -> garage via D4', 6.6, 7.26, 0, 90, 2, false],
-  ['corridor -> up the stairs', 5.6, 5.85, 0, 90, 4, false],
-  ['landing -> 2 steps up into 2/1', 10.9, 4.8, 3.0, -90, 1.5, false],
-  ['landing -> into 2/8 gym', 11.07, 5.6, 3.0, 180, 2, false],
-  ['landing -> into 2/7 laundry', 11.0, 5.25, 3.0, 90, 2, false],
-  ['2/1 -> into 2/5 (door D2-2/5)', 6.05, 4.8, 3.34, 0, 2, false],
-  ['2/5 -> balcony OB3 stops at glass', 6.05, 1.5, 3.34, 0, 2, false],
-  ['1/2 -> into 1/5 (door D2-1/5)', 9.18, 4.8, 0, 0, 2, false],
-];
 const res = await page.evaluate((tests) => {
   const d = window.dom3d; d.menu.classList.add('hidden');
   const p = d.player; p.controls.isLocked = true;

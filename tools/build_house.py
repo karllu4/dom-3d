@@ -1,10 +1,11 @@
-"""Build public/house.json (+ plan overlay PNGs) from the MagMar plan PDFs and data/house-config.json.
+"""Build public/houses/<id>/house.json (+ plan overlay PNGs) from the plan PDFs and houses/<id>/config.json.
 
 The plan PDFs are vector drawings: walls are outlined with bold 1.44 pt strokes. We polygonize those
 outlines (closing small drafting gaps), cut the openings listed in the config, derive rooms as the
 spaces enclosed by walls + openings, and compute the roof faces from the plane definitions.
 
-Run:  .venv/bin/python -I tools/build_house.py
+Run:  .venv/bin/python -I tools/build_house.py [house-id ...]      (no id = every house)
+Folders in houses/ whose name starts with "_" and houses with "draft": true in their config are skipped. Also writes public/houses/index.json.
 """
 import json, math, os, sys
 from collections import Counter
@@ -15,11 +16,11 @@ from shapely.ops import unary_union, polygonize
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PT = 25.4 / 72 / 10            # metres per PDF point at 1:100 (0.0352778)
-ORIGIN = (252.56, 223.92)      # ground-floor sheet point = model (0,0): top-left outer wall corner
 WALL_STROKE = 1.44
 GAP = 4.5                      # pt; dangling wall lines are extended up to this to close drafting gaps
-
-cfg = json.load(open(os.path.join(ROOT, 'data', 'house-config.json')))
+HOUSES = os.path.join(ROOT, 'houses')
+OUT = os.path.join(ROOT, 'public', 'houses')
+cfg = ORIGIN = None            # set per house by main(); ORIGIN = ground-floor sheet point that is model (0,0)
 
 
 def to_m(x, y, off):
@@ -264,11 +265,38 @@ def build_roof(rc):
 
 
 # ---------------------------------------------------------------- main
-def main():
-    plans = cfg['plansDir']
-    out = {'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
+def house_ids():
+    return sorted(d for d in os.listdir(HOUSES)
+                  if not d.startswith('_') and os.path.isfile(os.path.join(HOUSES, d, 'config.json'))
+                  and not load_config(d).get('draft'))
+
+
+def load_config(hid):
+    with open(os.path.join(HOUSES, hid, 'config.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def write_index():
+    built = [(h, load_config(h)) for h in house_ids() if os.path.isfile(os.path.join(OUT, h, 'house.json'))]
+    default = next((h for h, c in built if c.get('default')), built[0][0] if built else None)
+    with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as f:
+        json.dump({'default': default, 'houses': [{'id': h, 'name': c.get('name', h)} for h, c in built]}, f, ensure_ascii=False)
+
+
+def build(hid):
+    global cfg, ORIGIN
+    cfg = load_config(hid)
+    ORIGIN = tuple(cfg['planOrigin'])
+    ids = [lv['id'] for lv in cfg['levels']]
+    if ids != ['parter', 'poddasze']:
+        sys.exit(f'{hid}: levels must be "parter" then "poddasze" (the viewer relies on these ids), got {ids}')
+    out_dir = os.path.join(OUT, hid)
+    print(f'=== {hid}')
+    plans = os.path.join(HOUSES, hid, cfg['plansDir'])      # absolute paths pass through unchanged
+    out = {'name': cfg.get('name', hid), 'subtitle': cfg.get('subtitle', ''), 'view': cfg.get('view', {}), 'details': cfg.get('details', {}),
+           'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
            'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', [])}
-    os.makedirs(os.path.join(ROOT, 'public', 'plans'), exist_ok=True)
+    os.makedirs(os.path.join(out_dir, 'plans'), exist_ok=True)
     st = cfg['stairs']
     ground_spaces = []   # (polygon, ceiling z) of ground-floor rooms, filled by the first level
     stair_band = box(st['x0'], st['y0'], st['x0'] + st['tread'] * st['treads'], st['y1'])
@@ -358,7 +386,7 @@ def main():
         if missing: print(f"  [{lv['id']}] WARNING labels not inside any space: {missing}")
 
         # plan overlay image: lines dark, paper transparent
-        x0, y0, x1, y1 = -1.5, -2.0, 15.5, 14.5
+        x0, y0, x1, y1 = cfg['overlayRect']
         off = lv['sheetOffsetPt']
         clip = pymupdf.Rect(x0 / PT + ORIGIN[0] + off[0], y0 / PT + ORIGIN[1] + off[1],
                             x1 / PT + ORIGIN[0] + off[0], y1 / PT + ORIGIN[1] + off[1])
@@ -369,7 +397,7 @@ def main():
         rgba = Image.merge('RGBA', (Image.new('L', im.size, 20), Image.new('L', im.size, 40),
                                     Image.new('L', im.size, 120), alpha))
         name = f"plan_{lv['id']}.png"
-        rgba.save(os.path.join(ROOT, 'public', 'plans', name), optimize=True)
+        rgba.save(os.path.join(out_dir, 'plans', name), optimize=True)
 
         # continuous floors: per floor height, the rooms at that height plus every doorway whose sill is at it
         pass_kinds = ('door', 'extdoor', 'entrance', 'hs', 'balcony', 'gate')
@@ -393,7 +421,7 @@ def main():
         out['levels'].append({'id': lv['id'], 'name': lv['name'], 'floorZ': lv['floorZ'], 'wallZ': lv['wallZ'],
                               'floors': floors_full, 'doorStrips': strips,
                               'walls': wall_items, 'rooms': rooms, 'footprint': poly_json(footprint),
-                              'overlay': {'img': f"plans/{name}", 'rect': [x0, y0, x1, y1]}})
+                              'overlay': {'img': f"houses/{hid}/plans/{name}", 'rect': [x0, y0, x1, y1]}})
         print(f"[{lv['id']}] {len(wall_items)} wall pieces, {len(rooms)} spaces, {len(ops)} openings")
 
     # slab overhangs: parts of the attic floor that are not above the ground floor (covered terrace, entrance
@@ -426,31 +454,34 @@ def main():
             kept.append({'p': [round(a0, 3), round(b0, 3), round(a1, 3), round(b1, 3)],
                          'lo': [round(lerp(st['lo'], t0), 3), round(lerp(st['lo'], t1), 3)],
                          'hi': [round(lerp(st['hi'], t0), 3), round(lerp(st['hi'], t1), 3)]})
-    # the fillers stop at the wall faces, not 3 cm short of them (that left a slit at the corner): the filler along y = 10.10 runs
-    # out to the pier filler (x 6.99) and to the garage's east face (x 14.0); the filler along x = 6.99 starts on the pier plane y = 10.10
-    for st in kept:
-        x0, y0, x1, y1 = st['p']
-        if abs(y0 - 10.1) < 0.01 and abs(y1 - 10.1) < 0.01:
-            for xt in (6.99, 14.0):
-                for end in (0, 1):
-                    xc = (x0, x1)[end]
-                    if abs(xc - xt) < 0.06 and abs(xc - xt) > 1e-6:
-                        xo = (x1, x0)[end]
-                        t = (xt - xo) / (xc - xo)
-                        for k in ('lo', 'hi'):
-                            vo = st[k][1 - end]; vc = st[k][end]
-                            st[k][end] = round(vo + (vc - vo) * t, 3)
-                        st['p'][2 * end] = xt
-    for st in kept:
-        x0, y0, x1, y1 = st['p']
-        if abs(x0 - 6.99) < 0.01 and abs(x1 - 6.99) < 0.01 and abs(y0 - 10.1) < 0.02 and y0 != 10.1:
-            t = (10.1 - y1) / (y0 - y1)
-            for k in ('lo', 'hi'): st[k][0] = round(st[k][1] + (st[k][0] - st[k][1]) * t, 3)
-            st['p'][1] = 10.1
-    # the main roof ends at y = 10.10 with its own end face/fascia: keep the filler panels 6 mm behind that plane (no coplanar flicker)
-    for st in kept:
-        for i in (1, 3):
-            if abs(st['p'][i] - 10.1) < 1e-6: st['p'][i] = 10.094
+    # optional touch-up (roof.slotFix): fillers stop at the wall faces, not a few cm short of them (that leaves a slit at the corner):
+    # the filler along y = fy runs out to each x in snapX; the filler along x = cornerX starts on the plane y = fy
+    fix = cfg['roof'].get('slotFix')
+    if fix:
+        fy, cx = fix['y'], fix['cornerX']
+        for st in kept:
+            x0, y0, x1, y1 = st['p']
+            if abs(y0 - fy) < 0.01 and abs(y1 - fy) < 0.01:
+                for xt in fix['snapX']:
+                    for end in (0, 1):
+                        xc = (x0, x1)[end]
+                        if abs(xc - xt) < 0.06 and abs(xc - xt) > 1e-6:
+                            xo = (x1, x0)[end]
+                            t = (xt - xo) / (xc - xo)
+                            for k in ('lo', 'hi'):
+                                vo = st[k][1 - end]; vc = st[k][end]
+                                st[k][end] = round(vo + (vc - vo) * t, 3)
+                            st['p'][2 * end] = xt
+        for st in kept:
+            x0, y0, x1, y1 = st['p']
+            if abs(x0 - cx) < 0.01 and abs(x1 - cx) < 0.01 and abs(y0 - fy) < 0.02 and y0 != fy:
+                t = (fy - y1) / (y0 - y1)
+                for k in ('lo', 'hi'): st[k][0] = round(st[k][1] + (st[k][0] - st[k][1]) * t, 3)
+                st['p'][1] = fy
+        # the roof ends at y = fy with its own end face/fascia: keep the filler panels just behind that plane (no coplanar flicker)
+        for st in kept:
+            for i in (1, 3):
+                if abs(st['p'][i] - fy) < 1e-6: st['p'][i] = round(fy - fix['back'], 4)
     out['roof']['steps'] = kept
     print(f"[roof] {len(kept)} slot fillers kept inside the walls")
     # flashing only on true roof edges: drop parts of a face edge that touch another face edge which is at the
@@ -733,8 +764,19 @@ def main():
         out['lighting'] = labels_out
         print(f"[light] {sum(len(l.get('lamps', [])) for l in labels_out)} ceiling lamps, {sum(len(l.get('downlights', [])) for l in labels_out)} downlights, {sum(len(l.get('battens', [])) for l in labels_out)} battens, {sum(len(l['cove']) for l in labels_out)} cove lines")
     print(f"[roof] {len(out['roof']['faces'])} faces")
-    json.dump(out, open(os.path.join(ROOT, 'public', 'house.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-    print('wrote public/house.json')
+    with open(os.path.join(out_dir, 'house.json'), 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'wrote public/houses/{hid}/house.json')
+
+
+def main():
+    wanted = sys.argv[1:] or house_ids()
+    unknown = [h for h in wanted if h not in house_ids()]
+    if unknown:
+        sys.exit(f'unknown or draft house: {", ".join(unknown)} (can build: {", ".join(house_ids())})')
+    for hid in wanted:
+        build(hid)
+    write_index()
 
 
 if __name__ == '__main__':

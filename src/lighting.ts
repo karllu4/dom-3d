@@ -136,7 +136,7 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
     // the floor of the room the point lies in (a lamp near a room boundary must not take the neighbour's floor: it would hang below its ceiling)
     const inside = atticRooms.find((r) => pointInPoly(x, y, r));
     if (inside) return inside.floorZ;
-    let best = atticFloors[0]?.floorZ ?? 3.34, bd = Infinity;
+    let best = atticFloors[0]?.floorZ ?? h.levels[1].floorZ, bd = Infinity;
     for (const l of atticFloors) { const d = Math.hypot(l.center[0] - x, l.center[1] - y); if (d < bd) { bd = d; best = l.floorZ; } }
     return best;
   };
@@ -543,7 +543,7 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
   for (const u of h.hvac ?? []) {
     const [x, y] = u.at, P = u.panel, [B, BH] = u.body;
     const attic = u.level !== 'parter';
-    const ceil = attic ? mountAt(x, y, 2) : 2.93;
+    const ceil = attic ? mountAt(x, y, 2) : h.levels[0].wallZ[1];
     const parts: THREE.Mesh[] = [];
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, dx: number, dz: number, dy: number) => {
       const mesh = new THREE.Mesh(geo, m); mesh.position.set(x + dx, ceil + dz, y + dy); parts.push(mesh); levels[u.level].add(mesh);

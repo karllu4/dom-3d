@@ -3,7 +3,7 @@ import { chromePath } from './chrome.mjs';
 import { chromium } from 'playwright-core'; import os from 'node:os'; import path from 'node:path'; import fs from 'node:fs';
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ executablePath: chromePath(), args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
-const p = await b.newPage({ viewport: { width: 400, height: 300 } }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.dom3d);
+const p = await b.newPage({ viewport: { width: 400, height: 300 } }); await p.goto(process.argv[3] ?? 'http://localhost:5173/');   // add ?house=<id> for another house await p.waitForFunction(() => window.dom3d);
 await p.evaluate(async () => {
   const d = window.dom3d; const THREE = await import('/node_modules/.vite/deps/three.js');
   d.menu.classList.add('hidden'); document.getElementById('hud').style.display = 'none';

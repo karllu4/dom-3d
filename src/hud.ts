@@ -1,8 +1,8 @@
-import type { HouseJ, LevelJ, RoomLabel } from './types';
+import type { HouseJ, LevelJ, Rect, RoomLabel } from './types';
 import { pointInPoly } from './geometry';
 
 export function levelForFeet(h: HouseJ, feet: number): LevelJ {
-  return feet > 2.3 ? h.levels[1] : h.levels[0];
+  return feet > h.levels[1].floorZ - 1.04 ? h.levels[1] : h.levels[0];
 }
 
 export function roomAt(h: HouseJ, x: number, y: number, feet: number): { level: LevelJ; label: RoomLabel | null } {
@@ -30,9 +30,9 @@ export class Minimap {
   private W = 240;
   private H = 230;
   private view = { cx: 7, cy: 6.6, s: 13 }; // centre (plan m) and px per metre, smoothed
-  private static HOUSE = [-0.8, -1.2, 14.8, 13.8] as const; // plan bounds of the house incl. overhangs
 
-  constructor(parent: HTMLElement) {
+  /** `bounds`: plan bounds of the house incl. overhangs */
+  constructor(parent: HTMLElement, private bounds: Rect) {
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'minimap';
     const dpr = devicePixelRatio || 1;
@@ -51,7 +51,7 @@ export class Minimap {
   draw(level: LevelJ, px: number, py: number, angle: number, current: string | null, planDownBearing = 90) {
     const g = this.g, T = this.T;
     // target view: house bounds + player (with margin), fitted into the canvas
-    const [hx0, hy0, hx1, hy1] = Minimap.HOUSE;
+    const [hx0, hy0, hx1, hy1] = this.bounds;
     const m = 1.5;
     const x0 = Math.min(hx0, px - m), x1 = Math.max(hx1, px + m), y0 = Math.min(hy0, py - m), y1 = Math.max(hy1, py + m);
     const pad = 14;

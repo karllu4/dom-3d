@@ -1,4 +1,4 @@
-// Data produced by tools/build_house.py (public/house.json).
+// Data produced by tools/build_house.py (public/houses/<id>/house.json).
 // Plan coordinates: x → right, y → down the page. In three.js: X = x, Z = y, Y = height.
 
 export type Pt = [number, number];
@@ -45,6 +45,7 @@ export interface OpeningJ {
   frame?: 'caramel' | 'black' | 'cherry';
   panes?: number;
   span?: [number, number];
+  noWindowBoard?: boolean;
   catalog?: string;
   juliet?: { opening: number; extend: number; dxf?: string; dxfNote?: string };
   garage?: { sections: number; variants: { name: string; color: string; ribs: number; wood: boolean }[] };
@@ -59,6 +60,7 @@ export interface StairsJ {
   landing: { rect: Rect; z: number };
   topStep: { rect: Rect; z: number };
   void: { rect: Rect };
+  undersideZ?: number;             // underside of the landing / top step (collision)
   wallsUnder?: { rect: Rect }[];   // walls below the flight (from the plan, missing in the generated walls)
   railings: [Pt, Pt][];
 }
@@ -78,7 +80,27 @@ export interface RoofJ {
   tie: { board?: number; depth?: number };
 }
 
+export type Spans = Partial<Record<'left' | 'bay' | 'right', [number, number]>>;
+/** Camera, minimap and navigation settings of one house. Everything is optional (defaults come from the footprint). */
+export interface ViewJ {
+  center?: Pt;
+  mapBounds?: Rect;
+  viewpoints?: { x: number; y: number; yaw: number; short: string; name: string }[];
+  finishNote?: string;
+}
+/** As-built / facade geometry that the plans do not give. A house without a key simply does not get that feature. */
+export interface DetailsJ {
+  facadeSpans?: { front?: Spans; back?: Spans };
+  clinker?: { label: string; boxes: { box: Rect; z: [number, number] }[] };
+  entrance?: { facadeY: number; piers: [number, number]; atticFoam?: { x: [number, number]; z: [number, number] } };
+  gutters?: { maxEaveZ?: number; downpipes?: { name: string; outlet: Pt; wall: Pt; z: number; floor?: number }[] };
+}
+
 export interface HouseJ {
+  name: string;
+  subtitle?: string;
+  view: ViewJ;
+  details: DetailsJ;
   levels: LevelJ[];
   openings: OpeningJ[];
   stairs: StairsJ;

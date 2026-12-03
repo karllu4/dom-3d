@@ -1,6 +1,53 @@
 {
   "_comment": "Hand-entered data that cannot be read from the PDF vectors. Units: metres. Plan coords: x to the right, y down the page (origin = top-left outer corner of the ground floor). Real orientation: see site.planDownBearingDeg (plan down = ESE 115 deg, plan right = NNE 25 deg). Heights are absolute (0.00 = finished ground floor).",
 
+  "name": "Korlandy",
+  "default": true,
+  "subtitle": "Stage 1 — current build state: plastered walls, raw concrete floors, roof underside without finish.",
+
+  "_plan": "planOrigin = point on the ground-floor sheet (PDF points) that becomes model (0,0): top-left outer wall corner. overlayRect = plan area (m) cut out for the P overlay.",
+  "planOrigin": [252.56, 223.92],
+  "overlayRect": [-1.5, -2.0, 15.5, 14.5],
+
+  "_view": "center = plan point the sun and overview camera look at; mapBounds = minimap extent incl. overhangs; viewpoints = navigation mode keys 1-4.",
+  "view": {
+    "center": [7, 6.5],
+    "mapBounds": [-0.8, -1.2, 14.8, 13.8],
+    "viewpoints": [
+      { "x": 7.5,  "y": 22,  "yaw": 0,   "short": "front",       "name": "front (entrance + garage)" },
+      { "x": 7.5,  "y": -14, "yaw": 180, "short": "back",        "name": "back (garden)" },
+      { "x": -6.5, "y": 5.1, "yaw": 90,  "short": "dining room", "name": "dining room (west side)" },
+      { "x": 26,   "y": 11,  "yaw": -90, "short": "garage side", "name": "garage side" }
+    ],
+    "finishNote": " (2/8: rising towards the door, 30 cm wool)"
+  },
+
+  "_details": "As-built and facade geometry the plan PDFs do not give. Every key is optional.",
+  "details": {
+    "facadeSpans": {
+      "front": { "left": [0, 3.761], "bay": [3.761, 7.0], "right": [7.0, 14.0] },
+      "back": { "left": [0, 3.761], "bay": [3.761, 8.341], "right": [8.341, 14.0] }
+    },
+    "clinker": {
+      "label": "Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design)",
+      "boxes": [
+        { "box": [4.42, 9.5, 6.68, 9.7],  "z": [-1, 2.72] },
+        { "box": [-0.05, 9.5, 2.14, 9.66], "z": [-1, 0.88] },
+        { "box": [-0.05, 8.15, 0.5, 9.66], "z": [-1, 0.88] }
+      ]
+    },
+    "entrance": { "facadeY": 10.097, "piers": [3.761, 6.999], "atticFoam": { "x": [6.40, 6.999], "z": [3.4, 7.4] } },
+    "gutters": {
+      "maxEaveZ": 4.8,
+      "downpipes": [
+        { "name": "front, left block", "outlet": [3.4, 10.287], "wall": [3.4, 9.64], "z": 4.5 },
+        { "name": "east, garage", "outlet": [14.69, 12.5], "wall": [14.044, 12.5], "z": 3.19 },
+        { "name": "back, east part", "outlet": [13.4, -0.69], "wall": [13.4, 0.554], "z": 4.03 },
+        { "name": "back, over the terrace pier", "outlet": [0.32, -0.69], "wall": [0.32, -0.047], "z": 4.03, "floor": -0.02 }
+      ]
+    }
+  },
+
   "plansDir": "/mnt/c/Users/lkarlowski/Pictures/dom_w_korlandach/plany",
 
   "levels": [
@@ -46,8 +93,8 @@
     { "id": "05a", "level": "parter", "kind": "window", "rect": [13.561, 1.397, 14.001, 2.90], "sill": 1.40, "head": 2.465, "frame": "caramel", "panes": 1, "catalog": "#12 1460x1035(+30)" },
     { "id": "05b", "level": "parter", "kind": "window", "rect": [13.561, 4.348, 14.001, 5.85], "sill": 1.40, "head": 2.465, "frame": "caramel", "panes": 1, "catalog": "#12 1460x1035(+30)" },
     { "id": "05c", "level": "parter", "kind": "window", "rect": [13.561, 7.298, 14.001, 8.797], "sill": 1.40, "head": 2.511, "frame": "caramel", "panes": 1, "catalog": "#13 1460x1035(+30+46)" },
-    { "id": "02",  "level": "parter", "kind": "window", "rect": [0.442, 9.157, 2.117, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [0.192, 2.117], "catalog": "#1 1845x1605(+30) fixed, corner window" },
-    { "id": "02b", "level": "parter", "kind": "window", "rect": [0.0, 8.179, 0.442, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [8.179, 9.407], "catalog": "#2 1130x1605(+30), corner window" },
+    { "id": "02",  "level": "parter", "kind": "window", "rect": [0.442, 9.157, 2.117, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [0.192, 2.117], "noWindowBoard": true, "catalog": "#1 1845x1605(+30) fixed, corner window" },
+    { "id": "02b", "level": "parter", "kind": "window", "rect": [0.0, 8.179, 0.442, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [8.179, 9.407], "noWindowBoard": true, "catalog": "#2 1130x1605(+30), corner window" },
     { "id": "Dz1", "level": "parter", "kind": "entrance", "rect": [4.90, 9.157, 6.50, 9.597], "sill": 0.0, "head": 2.13, "frame": "caramel", "panes": 0, "catalog": "front door 90/200 + sidelight W1 52/213",
       "door": { "model": "Barański DB 107 (linia Retro), 3 raised panels, sidelight with X glazing bars", "color": "#2f4a68", "colorName": "RAL 5011",
                 "leaf": [4.94, 5.92], "hinge": "start", "swing": "in", "sidelight": [5.97, 6.45],
@@ -96,7 +143,7 @@
 
   "_stairs": "Straight flight 17 risers x 17.6 cm, treads 28 cm, going +x; landing at +2.99 (level of 2/8), then 2 risers up to +3.34 going -x.",
   "stairs": {
-    "x0": 6.04, "y0": 5.33, "y1": 6.37, "tread": 0.28, "rise": 0.176, "treads": 16,
+    "x0": 6.04, "y0": 5.33, "y1": 6.37, "tread": 0.28, "rise": 0.176, "treads": 16, "undersideZ": 2.57,
     "landing": { "rect": [10.52, 4.17, 11.64, 6.37], "z": 2.992 },
     "topStep": { "rect": [10.24, 4.17, 10.52, 5.33], "z": 3.168 },
     "void":    { "rect": [6.80, 5.33, 10.52, 6.37] },
@@ -107,6 +154,8 @@
   "_roof": "Eaves/verges project 60 cm from the outer wall faces (owner, 2026-11-22): rect = wall face +/- 0.6 (left block front wall y 9.597, entrance gable front y 10.097, garage walls x 6.999 / 14.001 / y 12.996). wallRect = extent of the bay walls (Elewacje): walls rise to a gable roof only there; outside it the gable rake overhangs the main roof. Roof = max over parts, each part = min over its planes h = a*x + b*y + c (h = top of wall plate / underside of rafters). All pitches 38 deg (k = tan 38 = 0.7813). Read from Rzut dachu: main ridge y=5.10 @ +8.48, west cross-gable ridge x=6.05 @ +7.59, east cross-gable ridge x=5.45 @ +7.55, garage hip ridge x=10.5 @ +6.39.",
   "roof": {
     "k": 0.7813,
+    "_slotFix": "Slot fillers along y run out to x = snapX (wall faces); the filler along x = cornerX starts on plane y; fillers sit `back` metres behind the roof end face.",
+    "slotFix": { "y": 10.1, "snapX": [6.99, 14.0], "cornerX": 6.99, "back": 0.006 },
     "thickness": 0.34,
     "_rafters": "Rafters 8 cm wide x 20 cm deep (owner), spacing ~90 cm (assumed; plan gives K 8x16 without spacing). Hip/valley rafters same section. Membrane sits on top of the rafters (20 cm measured square to the slope = 0.254 m vertically at 38 deg); tiles + battens ~8 cm above that, so thickness = 0.34.",
     "rafters": { "width": 0.08, "depth": 0.20, "spacing": 0.9, "offset": 0.05 },

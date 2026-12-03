@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import type { HouseJ } from './types';
 import { makeMaterials } from './materials';
-import { FACADE_STYLES, PAL_WALL, PAL_DOOR, PAL_GATE, applyFacadeUniforms, clinkerLayers, clinkerPair, CLINKER_DEFAULT, PAL_CLINKER } from './facade';
+import { configureFacade, stylesFor, PAL_WALL, PAL_DOOR, PAL_GATE, applyFacadeUniforms, clinkerLayers, clinkerPair, CLINKER_DEFAULT, PAL_CLINKER } from './facade';
 import type { FacadeStyle, Layer, Swatch } from './facade';
 import { buildHouse } from './house';
 import { Player } from './player';
@@ -47,14 +47,52 @@ function hideLoader() {
   setTimeout(() => l.remove(), 600);
 }
 
+interface HouseEntry { id: string; name: string }
+/** The house is picked with ?house=<id>; without it, the default of houses/index.json. */
+async function loadHouse(): Promise<{ house: HouseJ; id: string; houses: HouseEntry[] }> {
+  const get = async (url: string) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return res.json();
+  };
+  const index: { default: string; houses: HouseEntry[] } = await get('houses/index.json');
+  const wanted = new URLSearchParams(location.search).get('house') ?? index.default;
+  if (!index.houses.some((h) => h.id === wanted)) throw new Error(`Unknown house "${wanted}". Available: ${index.houses.map((h) => h.id).join(', ')}`);
+  return { house: await get(`houses/${wanted}/house.json`), id: wanted, houses: index.houses };
+}
+
+/** Texts that depend on the house, and links to the other houses when there is more than one. */
+function showHouseInfo(house: HouseJ, id: string, houses: HouseEntry[], viewpoints: { short: string }[]) {
+  document.title = `${house.name} · House Walkthrough`;
+  $('menu-sub').textContent = house.subtitle ?? '';
+  $('help-views').textContent = viewpoints.map((v, i) => `${i + 1} ${v.short}`).join(' · ');
+  if (houses.length < 2) return;
+  const box = $('houses');
+  for (const h of houses) {
+    const a = document.createElement('a');
+    a.textContent = h.name; a.href = `?house=${encodeURIComponent(h.id)}`;
+    if (h.id === id) a.className = 'on';
+    box.appendChild(a);
+  }
+  box.classList.remove('hidden');
+}
+
 async function main() {
   // textures stream in while the house is built: count them for the progress bar
   const tex = { loaded: 0, total: 0 };
   THREE.DefaultLoadingManager.onProgress = (_u, loaded, total) => { tex.loaded = loaded; tex.total = total; };
   await stage(0.02, 'Loading plan data…');
-  const res = await fetch('house.json');
-  if (!res.ok) throw new Error(`house.json: HTTP ${res.status}`);
-  const house: HouseJ = await res.json();
+  const { house, id: houseId, houses } = await loadHouse();
+  const view = house.view;
+  const [fx0, fy0, fx1, fy1] = (() => { const pts = house.levels.flatMap((l) => l.footprint.outer), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; })();
+  const [cx, cy] = view.center ?? [(fx0 + fx1) / 2, (fy0 + fy1) / 2];
+  const viewpoints = view.viewpoints ?? [
+    { x: cx, y: fy1 + 10, yaw: 0, short: 'front', name: 'front' }, { x: cx, y: fy0 - 12, yaw: 180, short: 'back', name: 'back' },
+    { x: fx0 - 8, y: cy, yaw: 90, short: 'left side', name: 'left side' }, { x: fx1 + 12, y: cy, yaw: -90, short: 'right side', name: 'right side' },
+  ];
+  showHouseInfo(house, houseId, houses, viewpoints);
+  configureFacade(house);
+  const styles = stylesFor(house);
   await stage(0.08, 'Setting up the renderer…');
 
   // ---------- renderer / scene
@@ -103,7 +141,7 @@ async function main() {
   su.sunPosition.value.copy(sunDir);
   scene.add(sky);
 
-  const center = new THREE.Vector3(7, 3, 6.5);
+  const center = new THREE.Vector3(cx, 3, cy);
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
   sun.position.copy(center).addScaledVector(sunDir, 30);
   sun.target.position.copy(center);
@@ -207,14 +245,14 @@ async function main() {
   player.teleport(house.spawn.x, house.spawn.y, house.outside.groundZ, house.spawn.yawDeg);
 
   const orbit = new OrbitControls(camera, renderer.domElement);
-  orbit.target.set(7, 2, 6.5);
+  orbit.target.set(cx, 2, cy);
   orbit.enabled = false;
   orbit.maxPolarAngle = Math.PI * 0.49;
   let overview = false;
   let saved: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
 
   // ---------- UI
-  const minimap = new Minimap($('hud'));
+  const minimap = new Minimap($('hud'), view.mapBounds ?? [fx0 - 0.8, fy0 - 1.2, fx1 + 0.8, fy1 + 1.2]);
   const menu = $('menu');
   // on phones there is no pointer lock: walking starts with the menu closing, and the Menu button reopens it
   const walkIn = () => {
@@ -260,7 +298,7 @@ async function main() {
     const b = $('t-finish');
     b.innerHTML = `Attic ceiling: ${['off', 'insulation', 'finished'][m]} <kbd>I</kbd>`;
     b.classList.toggle('on', m > 0);
-    if (!quiet) showToast(['Attic ceiling layer off (current state)', 'Attic: 15 cm wool between rafters + 15 cm under, 30 cm on the ceiling', 'Attic: double plasterboard, flat ceiling 2.80 m (2/8: rising towards the door, 30 cm wool)'][m], 3000);
+    if (!quiet) showToast(['Attic ceiling layer off (current state)', 'Attic: 15 cm wool between rafters + 15 cm under, 30 cm on the ceiling', `Attic: double plasterboard, flat ceiling ${house.atticFinish?.ceilingHeight.toFixed(2)} m${view.finishNote ?? ''}`][m], 3000);
   };
   const setPlan = (v: boolean) => {
     state.plan = v;
@@ -383,7 +421,7 @@ async function main() {
     if (overview) {
       saved = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
       player.controls.unlock();
-      camera.position.set(-5, 13, 21);
+      camera.position.set(cx - 12, 13, cy + 14.5);
       orbit.enabled = true;
       orbit.update();
       setRoof(false);
@@ -433,14 +471,11 @@ async function main() {
     else if (e.code === 'KeyN' && !e.repeat && !overview) {
       navMode = !navMode;
       if (navMode) player.setGhost(true); else { player.setFly(false); player.teleport(player.pos.x, player.pos.y, player.feet); }   // nav starts as a flying ghost; leaving lands you
-      showToast(navMode ? 'Navigation (flying ghost): 1 front · 2 back · 3 dining room · 4 garage side · Space up · left Shift down · F flight · G ghost · click = read point · N exit' : 'Navigation off', 5000);
+      showToast(navMode ? `Navigation (flying ghost): ${viewpoints.map((v, i) => `${i + 1} ${v.short}`).join(' · ')} · Space up · left Shift down · F flight · G ghost · click = read point · N exit` : 'Navigation off', 5000);
     }
     if (navMode && !tape.active && !e.repeat && !overview) {
-      const sides: Record<string, [number, number, number, string]> = {
-        Digit1: [7.5, 22, 0, 'front (entrance + garage)'], Digit2: [7.5, -14, 180, 'back (garden)'],
-        Digit3: [-6.5, 5.1, 90, 'dining room (west side)'], Digit4: [26, 11, -90, 'garage side'] };
-      const sd = sides[e.code.replace('Numpad', 'Digit')];
-      if (sd) { player.teleport(sd[0], sd[1], -0.32, sd[2]); showToast(`View: ${sd[3]}`, 1800); }
+      const sd = viewpoints[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code.replace('Numpad', 'Digit'))];
+      if (sd) { player.teleport(sd.x, sd.y, house.outside.groundZ, sd.yaw); showToast(`View: ${sd.name}`, 1800); }
       if (e.code === 'KeyF') { player.setFly(!player.fly); showToast(player.fly ? 'Flight on · Space up · left Shift down' : 'Flight off', 2500); }
       if (e.code === 'KeyG') { player.setGhost(!player.ghost); showToast(player.ghost ? 'Ghost mode on: walls, floors and roof no longer block you (flight is on)' : 'Ghost mode off', 2800); }
     }
@@ -463,10 +498,14 @@ async function main() {
   interface Look { clinker: boolean; clinkerColor: string; styleId: string; raw: boolean; wall: string; plinth: string; gate: { color: string; wood: boolean }; door: string; door2: string; layers: Layer[] }
   const lookOf = (st: FacadeStyle): Look => ({ clinker: !!st.clinker, clinkerColor: CLINKER_DEFAULT, styleId: st.id, raw: st.id === 'raw', wall: st.wall, plinth: st.plinth, gate: { ...st.gate }, door: st.door, door2: st.door2, layers: st.layers });
   let facadeIdx = 0;
-  let look = lookOf(FACADE_STYLES[0]);
+  let look = lookOf(styles[0]);
+  const storageKey = `facadeLook:${houseId}`;
   const facadeBtns: HTMLButtonElement[] = [];
   const colourRows: Record<string, { sync: () => void }> = {};
-  const doorById = (id: string) => hs.doors.find((d) => (d as { id?: string }).id === id) as { recolor: (hex: string) => void } | undefined;
+  const doorsOf = (kind: string) => {
+    const ids = house.openings.filter((o) => o.kind === kind).map((o) => o.id);
+    return hs.doors.filter((d) => ids.includes((d as { id?: string }).id ?? '')) as unknown as { recolor: (hex: string) => void }[];
+  };
   const foamMap = hs.entrance?.foam.map ?? null;
   const applyLook = () => {
     applyFacadeUniforms({ id: look.raw ? 'raw' : 'x', wall: look.wall, plinth: look.plinth, layers: [...look.layers, ...(look.clinker ? clinkerLayers(look.clinkerColor) : [])] });
@@ -485,24 +524,24 @@ async function main() {
       f.color.set(look.raw ? '#ffffff' : look.wall);
       f.map = look.raw ? foamMap : null; f.needsUpdate = true;
     }
-    doorById('Dz1')?.recolor(look.door);
-    doorById('Dz2')?.recolor(look.door2);
-    const st = FACADE_STYLES[facadeIdx];
+    doorsOf('entrance')[0]?.recolor(look.door);
+    doorsOf('extdoor')[0]?.recolor(look.door2);
+    const st = styles[facadeIdx];
     const custom = look.styleId === 'custom';
     facadeBtns.forEach((b, j) => b.classList.toggle('on', !custom && j === facadeIdx));
     $('ov-facade').textContent = `Facade: ${custom ? st.name + ' (modified)' : st.name}`;
     for (const r of Object.values(colourRows)) r.sync();
-    try { localStorage.setItem('facadeLook', JSON.stringify({ id: FACADE_STYLES[facadeIdx].id, look })); } catch { /* private mode */ }
+    try { localStorage.setItem(storageKey, JSON.stringify({ id: styles[facadeIdx].id, look })); } catch { /* private mode */ }
   };
   const setFacade = (i: number, announce = true) => {
-    facadeIdx = ((i % FACADE_STYLES.length) + FACADE_STYLES.length) % FACADE_STYLES.length;
+    facadeIdx = ((i % styles.length) + styles.length) % styles.length;
     const keepClinker = look.clinkerColor;                 // a picked clinker colour survives a change of design
-    look = { ...lookOf(FACADE_STYLES[facadeIdx]), clinkerColor: keepClinker };
+    look = { ...lookOf(styles[facadeIdx]), clinkerColor: keepClinker };
     applyLook();
-    if (announce) showToast(`Facade: ${FACADE_STYLES[facadeIdx].name}. ${FACADE_STYLES[facadeIdx].tag}`, 4000);
+    if (announce) showToast(`Facade: ${styles[facadeIdx].name}. ${styles[facadeIdx].tag}`, 4000);
   };
   const facadeBox = $('facades');
-  FACADE_STYLES.forEach((st, i) => {
+  styles.forEach((st, i) => {
     const b = document.createElement('button');
     b.innerHTML = `<span class="sw" style="background:${st.wall}"></span><span class="sw" style="background:${st.layers[0]?.a ?? st.plinth}"></span>${st.name}`;
     b.title = st.tag;
@@ -542,18 +581,20 @@ async function main() {
   const clk = document.createElement('button');
   clk.className = 'clinker-toggle';
   clk.onclick = () => { look.clinker = !look.clinker; applyLook(); };
-  colBox.appendChild(clk);
+  if (house.details.clinker) colBox.appendChild(clk);
   // entrance door: temporary OSB door as it stands on site, or the planned Barański DB 107
   type Variant = { variant?: string; id?: string; active?: boolean; setActive?: (a: boolean) => void };
-  const entranceDoors = hs.doors.filter((d) => (d as Variant).id === 'Dz1') as unknown as Variant[];
+  const entrance = house.openings.find((o) => o.kind === 'entrance');
+  const entranceDoors = hs.doors.filter((d) => (d as Variant).id === entrance?.id) as unknown as Variant[];
+  const doorName = entrance?.door?.model?.split(' (')[0] ?? 'door';
   if (entranceDoors.some((d) => d.variant === 'temporary')) {
     const eb = document.createElement('button');
     eb.className = 'clinker-toggle';
-    const syncDoor = () => { const t = entranceDoors.find((d) => d.variant === 'temporary')!.active; eb.classList.toggle('on', !!t); eb.textContent = `Entrance door: ${t ? 'temporary OSB door (as on site now)' : 'planned Barański DB 107'}`; };
+    const syncDoor = () => { const t = entranceDoors.find((d) => d.variant === 'temporary')!.active; eb.classList.toggle('on', !!t); eb.textContent = `Entrance door: ${t ? 'temporary OSB door (as on site now)' : `planned ${doorName}`}`; };
     eb.onclick = () => { const t = entranceDoors.find((d) => d.variant === 'temporary')!.active; for (const d of entranceDoors) d.setActive?.(d.variant === 'temporary' ? !t : !!t); syncDoor(); };
     colBox.appendChild(eb); syncDoor();
   }
-  colourRows.clinker = { sync: () => { clk.classList.toggle('on', look.clinker); clk.textContent = `Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design): ${look.clinker ? 'on' : 'off'}`; } };
+  colourRows.clinker = { sync: () => { clk.classList.toggle('on', look.clinker); clk.textContent = `${house.details.clinker?.label}: ${look.clinker ? 'on' : 'off'}`; } };
   // clinker colour: the Cerrad Piatto tones plus any colour (the entrance recess and under the kitchen window)
   {
     const row = document.createElement('div'); row.className = 'crow';
@@ -563,15 +604,15 @@ async function main() {
       const b = document.createElement('button'); b.className = 'cs'; b.title = `Piatto ${p.n}`; b.style.background = p.a; b.onclick = () => setClinker(p.a); row.appendChild(b); return { b, p };
     });
     const inp = document.createElement('input'); inp.type = 'color'; inp.title = 'Any colour'; inp.className = 'cpick'; inp.oninput = () => setClinker(inp.value); row.appendChild(inp);
-    colBox.appendChild(row);
+    if (house.details.clinker) colBox.appendChild(row);
     colourRows.clinkerColour = { sync: () => { inp.value = clinkerPair(look.clinkerColor).a; for (const { b, p } of sws) b.classList.toggle('on', p.a.toLowerCase() === look.clinkerColor.toLowerCase()); } };
   }
   $('ov-facade').onclick = () => setFacade(facadeIdx + 1);
   addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat) setFacade(facadeIdx + (e.shiftKey ? -1 : 1)); });
   try {
-    const saved = JSON.parse(localStorage.getItem('facadeLook') ?? 'null');
-    const savedIdx = FACADE_STYLES.findIndex((f) => f.id === saved?.id);   // a design that was removed is simply forgotten
-    if (saved?.look && savedIdx >= 0) { facadeIdx = savedIdx; /* clinker always starts from the design's own setting */ const { roof: _r, clinker: _c, ...keep } = saved.look; look = { ...lookOf(FACADE_STYLES[facadeIdx]), ...keep }; }
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+    const savedIdx = styles.findIndex((f) => f.id === saved?.id);   // a design that was removed is simply forgotten
+    if (saved?.look && savedIdx >= 0) { facadeIdx = savedIdx; /* clinker always starts from the design's own setting */ const { roof: _r, clinker: _c, ...keep } = saved.look; look = { ...lookOf(styles[facadeIdx]), ...keep }; }
   } catch { /* ignore */ }
   applyLook();
 

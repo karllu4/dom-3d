@@ -58,7 +58,8 @@
     <div id="menu">
       <div class="panel">
         <h1>House walkthrough</h1>
-        <p class="sub">Stage 1 — current build state: plastered walls, raw concrete floors, roof underside without finish.</p>
+        <p class="sub" id="menu-sub"></p>
+        <div id="houses" class="hidden"></div>
         <button id="start" class="primary">Click to walk in</button>
         <div class="toggles">
           <button id="t-plan">Plan overlay <kbd>P</kbd></button>
@@ -85,7 +86,7 @@
           <span><kbd>Y</kbd> pause / resume the clock (5 real min = 1 h)</span>
           <span><kbd>E</kbd> open/close door</span>
           <span><kbd>G</kbd> garage door design</span>
-          <span><kbd>V</kbd> next facade design · <kbd>Shift</kbd><kbd>V</kbd> previous</span><span><kbd>N</kbd> navigation mode: <kbd>1</kbd> front · <kbd>2</kbd> back · <kbd>3</kbd> dining room (terrace) · <kbd>4</kbd> garage side · <kbd>F</kbd> flight (<kbd>Space</kbd> up, left <kbd>Shift</kbd> down; N starts as flying ghost) · <kbd>G</kbd> ghost (pass through everything)</span>
+          <span><kbd>V</kbd> next facade design · <kbd>Shift</kbd><kbd>V</kbd> previous</span><span><kbd>N</kbd> navigation mode: <span id="help-views"></span> · <kbd>F</kbd> flight (<kbd>Space</kbd> up, left <kbd>Shift</kbd> down; N starts as flying ghost) · <kbd>G</kbd> ghost (pass through everything)</span>
           <span>mouse — look</span>
           <span><kbd>M</kbd> minimap</span>
           <span><kbd>T</kbd> tape measure (click 2 points, cm) · <kbd>0</kbd> to floor · <kbd>1</kbd>–<kbd>4</kbd> to nearest … fourth nearest wall</span>

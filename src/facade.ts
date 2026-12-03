@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { HouseJ } from './types';
 
 /**
  * Facade design options. The wall material (materials.ts `facadeMaterial`) reads one set of shared uniforms,
@@ -27,11 +28,13 @@ export const FACADE_STYLES: FacadeStyle[] = [
   { id: 's4', name: '4 · White with sand clinker', tag: 'Classic white with Cerrad Piatto Sand clinker slips around the entrance and under the kitchen window.', wall: '#f1eee7', plinth: '#55585b', gate: { color: '#8a5a2b', wood: true }, door: '#2f4a68', door2: '#3b3e42', layers: [], clinker: true },
 ];
 
+// filled in by configureFacade() from the loaded house
 const SPANS: Record<'front' | 'back', Record<Layer['span'], [number, number]>> = {
-  front: { all: [-100, 100], left: [0, 3.761], bay: [3.761, 7.0], right: [7.0, 14.0] },
-  back: { all: [-100, 100], left: [0, 3.761], bay: [3.761, 8.341], right: [8.341, 14.0] },
+  front: { all: [-100, 100], left: [0, 0], bay: [0, 0], right: [0, 0] },
+  back: { all: [-100, 100], left: [0, 0], bay: [0, 0], right: [0, 0] },
 };
-const ZONES: Record<Layer['zone'], [number, number]> = { ground: [-1, 2.93], upper: [2.93, 20], all: [-1, 20] };
+const ZONES: Record<Layer['zone'], [number, number]> = { ground: [-1, 3], upper: [3, 20], all: [-1, 20] };
+let clinkerBoxes: { box: [number, number, number, number]; z: [number, number] }[] = [];
 const KIND_ID: Record<CladKind, number> = { plaster: 6, vboards: 1, hboards: 2, brick: 3, stone: 4, seam: 5, clinker: 7 };
 export const MAX_LAYERS = 6;
 export const PLINTH_TOP = 0.0;
@@ -42,12 +45,28 @@ export const facadeUniforms = {
   uWall: { value: new THREE.Color('#f0ede6') },
   uPlinth: { value: new THREE.Color('#55585b') },
   uPlinthTop: { value: PLINTH_TOP },
+  uBand: { value: new THREE.Vector2() },   // ring-beam band of the raw walls (from, to)
   uLayZ: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(0, 0, 0, 0)) },   // zMin, zMax, kind, active
   uLayX: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(0, 0, 0, 0)) },   // front x0,x1, back x0,x1
   uLayBox: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(0, 0, 0, 0)) },  // plan box x0,y0,x1,y1 (x1 > x0 = use the box)
   uLayA: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Color()) },
   uLayB: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Color()) },
 };
+
+/** Call once, before the first applyFacadeUniforms(). */
+export function configureFacade(h: HouseJ) {
+  const ceil0 = h.levels[0].wallZ[1];
+  for (const side of ['front', 'back'] as const) Object.assign(SPANS[side], h.details.facadeSpans?.[side]);
+  ZONES.ground = [-1, ceil0]; ZONES.upper = [ceil0, 20];
+  facadeUniforms.uBand.value.set(ceil0 - 0.07, h.levels[1].floorZ);
+  clinkerBoxes = h.details.clinker?.boxes ?? [];
+}
+
+/** The designs this house can show: those that need clinker places or facade spans only if the house defines them. */
+export function stylesFor(h: HouseJ): FacadeStyle[] {
+  const { clinker, facadeSpans } = h.details;
+  return FACADE_STYLES.filter((s) => (!s.clinker || clinker) && s.layers.every((l) => l.span === 'all' || facadeSpans));
+}
 
 export function applyFacadeUniforms(s: Pick<FacadeStyle, 'id' | 'wall' | 'plinth' | 'layers'>) {
   const u = facadeUniforms;
@@ -74,6 +93,7 @@ uniform float uFacMode;
 uniform vec3 uWall;
 uniform vec3 uPlinth;
 uniform float uPlinthTop;
+uniform vec2 uBand;
 uniform vec4 uLayZ[${MAX_LAYERS}];
 uniform vec4 uLayX[${MAX_LAYERS}];
 uniform vec4 uLayBox[${MAX_LAYERS}];
@@ -171,16 +191,12 @@ export const FACADE_GLSL_BODY = /* glsl */ `
       diffuseColor.rgb = col;
     } else if (hit) {
       diffuseColor.rgb = col;
-    } else if (vFacWP.y > 2.86 && vFacWP.y < 3.34) {
+    } else if (vFacWP.y > uBand.x && vFacWP.y < uBand.y) {
       diffuseColor.rgb = vec3(0.56, 0.56, 0.54) * (0.9 + 0.2 * diffuseColor.r);
     }
   }
 `;
 
-/**
- * Cerrad Piatto Sand clinker facing (item 11306, 30 x 7.4 x 0.9 cm, sand/beige, hand-moulded look):
- * in the entrance recess round the door (back wall only; the returns and piers either side keep the facade colour) and below the kitchen corner window (sill +0.88).
- */
 /** Clinker colours of the Cerrad Piatto range (a = main tone, b = second tone mixed in per slip) plus the free picker. */
 export const PAL_CLINKER: { n: string; a: string; b: string }[] = [
   { n: 'Sand', a: '#d6bf94', b: '#c3a677' }, { n: 'Honey', a: '#d9a94f', b: '#c4923a' }, { n: 'Terra', a: '#b5694a', b: '#9e553a' },
@@ -194,13 +210,10 @@ export function clinkerPair(a: string): { a: string; b: string } {
   const c = new THREE.Color(a).multiplyScalar(0.88);
   return { a, b: '#' + c.getHexString() };
 }
+/** Clinker slips (Cerrad Piatto Sand, item 11306) in the places the house lists in details.clinker. */
 export function clinkerLayers(a: string): Layer[] {
   const col = clinkerPair(a);
-  return [
-    { span: 'all', zone: 'ground', kind: 'clinker', ...col, box: [4.42, 9.5, 6.68, 9.7], z: [-1, 2.72] },   // only the back wall of the recess; the piers and their returns (sides of the recess) keep the facade colour
-    { span: 'all', zone: 'ground', kind: 'clinker', ...col, box: [-0.05, 9.5, 2.14, 9.66], z: [-1, 0.88] },
-    { span: 'all', zone: 'ground', kind: 'clinker', ...col, box: [-0.05, 8.15, 0.5, 9.66], z: [-1, 0.88] },
-  ];
+  return clinkerBoxes.map((c) => ({ span: 'all', zone: 'ground', kind: 'clinker', ...col, box: c.box, z: c.z }));
 }
 
 // ---- colour pickers (menu): name, hex. Garage door also offers oak-grain decors.

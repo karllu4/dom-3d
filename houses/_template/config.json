@@ -1,0 +1,32 @@
+{
+  "_comment": "Fill in, then remove \"draft\" and run: npm run data -- <id>. Units: metres; plan x to the right, y down the page, origin = top-left outer corner of the ground floor. houses/korlandy/config.json is a complete worked example (openings, stairs, roof, lighting, furniture, view, details).",
+  "draft": true,
+  "name": "New house",
+  "subtitle": "",
+
+  "_plansDir": "Folder with the architect's vector PDFs (absolute, or relative to this house's folder). Keep the PDFs out of the repository.",
+  "plansDir": "",
+  "_planOrigin": "Point on the ground-floor sheet, in PDF points, that becomes model (0,0).",
+  "planOrigin": [0, 0],
+  "overlayRect": [-1.5, -2.0, 15.5, 14.5],
+
+  "_levels": "Exactly two, with these ids: parter (ground) and poddasze (attic). rooms: { id, name, area (from the plan table), at: [x, y] inside the room }.",
+  "levels": [
+    { "id": "parter", "name": "Parter", "pdf": "", "sheetOffsetPt": [0, 0], "wallZ": [-0.2, 2.93], "floorZ": 0.0, "ceilZ": 2.93, "rooms": [] },
+    { "id": "poddasze", "name": "Poddasze", "pdf": "", "sheetOffsetPt": [0, 0], "wallZ": [2.93, 9.5], "floorZ": 3.34, "ceilZ": null, "slabBottomZ": 2.93, "rooms": [] }
+  ],
+
+  "openings": [],
+
+  "_stairs": "Required: one straight flight going +x, with a landing and a top step.",
+  "stairs": { "x0": 0, "y0": 0, "y1": 1, "tread": 0.28, "rise": 0.176, "treads": 16,
+    "landing": { "rect": [0, 0, 0, 0], "z": 2.99 }, "topStep": { "rect": [0, 0, 0, 0], "z": 3.17 }, "void": { "rect": [0, 0, 0, 0] }, "railings": [] },
+
+  "_roof": "k = tan(pitch); parts: { name, rect, ridge: { axis, at, z } } or { name, rect, hip: { eaveZ, edges } }.",
+  "roof": { "k": 0.7813, "thickness": 0.34, "parts": [] },
+
+  "outside": { "groundZ": -0.32, "terraces": [] },
+  "_site": "Latitude, longitude and the compass bearing of plan 'down', for the sun.",
+  "site": { "lat": 0, "lon": 0, "planDownBearingDeg": 180 },
+  "spawn": { "x": 0, "y": 0, "yawDeg": 0 }
+}

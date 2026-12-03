@@ -47,6 +47,8 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
   let garage: GarageDoor | undefined;
   const julietMat = new THREE.MeshStandardMaterial({ color: h.julietColor ?? '#3e4145', roughness: 0.55, metalness: 0.3 }); // anthracite powder coat, same as the Braas Turmalin roof
 
+  const ceil0 = h.levels[0].wallZ[1], floor1 = h.levels[1].floorZ;   // ground-floor ceiling, attic floor
+  const recess = h.details.entrance;
   const footprints = Object.fromEntries(h.levels.map((l) => [l.id, l.footprint]));
   const insideLevel = (lv: string) => (x: number, y: number) => pointInPoly(x, y, footprints[lv]);
 
@@ -81,15 +83,16 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
         const xs = q.outer.map((v) => v[0]), cx = (eo.rect[0] + eo.rect[2]) / 2;
         return Math.min(...xs) < cx && Math.max(...xs) > cx && Math.max(...q.outer.map((v) => v[1])) > eo.rect[3];
       });
-      if (eo && sp) {
+      if (eo && sp && recess) {
+        const fy = recess.facadeY;   // facade plane of the piers
         const xs = sp.outer.map((v) => v[0]);
-        addWall(rectPoly([Math.min(...xs) - 0.1, 10.087, Math.max(...xs) + 0.1, 10.097] as Rect), 2.925, 3.335);   // overlaps the walls either side and above, so no edge of its own shows   // 10.097 = facade plane of the piers
+        addWall(rectPoly([Math.min(...xs) - 0.1, fy - 0.01, Math.max(...xs) + 0.1, fy] as Rect), ceil0 - 0.005, floor1 - 0.005);   // overlaps the walls either side and above, so no edge of its own shows
         // finished facade: the lowered recess ceiling (20 cm foam, rendered over) is a strip of the same wall mesh family below the beam front plus a flat underside, so there is no front face of its own to show seams
         const ys = sp.outer.map((v) => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs);
         const ceil = new THREE.Group();
         ceil.name = 'entrance-ceiling'; ceil.visible = false;
-        ceil.add(mesh(prismGeometry(rectPoly([x0 - 0.1, 10.087, x1 + 0.1, 10.097] as Rect), 2.725, 2.925, outside), wallMats));
-        ceil.add(mesh(flatGeometry(rectPoly([x0, Math.min(...ys), x1, 10.097] as Rect), 2.725, false), mats.facade));
+        ceil.add(mesh(prismGeometry(rectPoly([x0 - 0.1, fy - 0.01, x1 + 0.1, fy] as Rect), ceil0 - 0.205, ceil0 - 0.005, outside), wallMats));
+        ceil.add(mesh(flatGeometry(rectPoly([x0, Math.min(...ys), x1, fy] as Rect), ceil0 - 0.205, false), mats.facade));
         g.add(ceil);
       }
     }
@@ -212,8 +215,8 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
   for (const sp of h.soffits ?? []) {
     // kept just inside the attic floor (top 3.33) and just below the attic walls (bottom 2.925) so no surface
     // is coplanar with them (coplanar faces flicker)
-    const sm = mesh(prismGeometry(sp, 2.925, 3.33), [mats.slabConcrete, mats.slabConcrete, mats.slabConcrete]);
-    const eo2 = h.openings.find((o) => o.kind === 'entrance');
+    const sm = mesh(prismGeometry(sp, ceil0 - 0.005, floor1 - 0.01), [mats.slabConcrete, mats.slabConcrete, mats.slabConcrete]);
+    const eo2 = recess && h.openings.find((o) => o.kind === 'entrance');
     if (eo2) {
       const xs2 = sp.outer.map((v) => v[0]), cx2 = (eo2.rect[0] + eo2.rect[2]) / 2;
       if (Math.min(...xs2) < cx2 && Math.max(...xs2) > cx2 && Math.max(...sp.outer.map((v) => v[1])) > eo2.rect[3]) sm.name = 'entrance-slab';
@@ -230,11 +233,11 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
     const cx = (entr.rect[0] + entr.rect[2]) / 2, y1 = entr.rect[3];
     return Math.min(...xs) < cx && Math.max(...xs) > cx && Math.min(...ys) < y1 + 0.1 && Math.max(...ys) > y1;
   });
-  if (entr && entrSoffit) {
+  if (recess && entr && entrSoffit) {
     const xs = entrSoffit.outer.map((p) => p[0]), ys = entrSoffit.outer.map((p) => p[1]);
     const nx0 = Math.min(...xs), nx1 = Math.max(...xs), back = entr.rect[3], front = Math.max(...ys) + 0.005;
-    const e = 0.012, zb = h.outside.groundZ + 0.12, zt = 2.925;
-    const pierL = 3.761, pierR = 6.999;       // outer edges of the piers (ground-floor wall outline)
+    const e = 0.012, zb = h.outside.groundZ + 0.12, zt = ceil0 - 0.005;
+    const [pierL, pierR] = recess.piers;      // outer edges of the piers (ground-floor wall outline)
     const pg = new THREE.Group();   // raw concrete pieces
     const foamG = new THREE.Group();
     pg.add(box(pierL, front, zb, nx0, front + e, zt, mats.rawConcrete));       // left pier, front face
@@ -244,17 +247,17 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
     // lintel over the opening (bearing ~10 cm each side), flush with the back wall
     pg.add(box(entr.rect[0] - 0.1, back, entr.head, entr.rect[2] + 0.1, back + 0.012, entr.head + 0.2, mats.rawConcrete));
     // 20 cm graphite EPS under the slab over the recess (between the piers, back wall to front edge)
-    foamG.add(box(nx0 + e, back, 2.925 - 0.2, nx1 - e, front, 2.925, mats.epsGraphite));
-    world.solids.push(solidFromRect([nx0 + e, back, nx1 - e, front], 2.925 - 0.2, 2.925, 'eps'));
+    foamG.add(box(nx0 + e, back, zt - 0.2, nx1 - e, front, zt, mats.epsGraphite));
+    world.solids.push(solidFromRect([nx0 + e, back, nx1 - e, front], zt - 0.2, zt, 'eps'));
     levels['parter'].add(pg, foamG);
     entrance = { raw: pg, foam: mats.epsGraphite, foamGroup: foamG };
   }
 
   // attic pier beside the entrance-gable window (site photo): graphite EPS boards on its front face and its east side, cut off by the roof; plastered over in a finished facade
-  if (entrance) {
+  if (entrance && recess?.atticFoam) {
     const foam = clipAboveRoof(mats.epsGraphite, roofGLSL(h.roof, false), clip);
-    const t = 0.02;
-    const front = box(6.40, 10.097, 3.4, 6.999, 10.097 + t, 7.4, foam);
+    const t = 0.02, { x: [fx0, fx1], z: [fz0, fz1] } = recess.atticFoam, fy = recess.facadeY;
+    const front = box(fx0, fy, fz0, fx1, fy + t, fz1, foam);
     entrance.raw.add(front);
   }
 
@@ -610,7 +613,7 @@ function buildOpeningFill(g: THREE.Group, o: OpeningJ, lv: LevelJ, mats: Materia
   g.add(glass);
 
   // interior window board
-  if (o.kind === 'window' && o.sill > lv.floorZ + 0.3 && !o.id.startsWith('02')) {
+  if (o.kind === 'window' && o.sill > lv.floorZ + 0.3 && !o.noWindowBoard) {
     const b0 = innerFace + inSign * 0.04, b1 = glassPos - inSign * 0.04;
     g.add(piece(s0 - 0.02, s0 + len + 0.02, o.sill - 0.02, o.sill + 0.01, Math.min(b0, b1), Math.max(b0, b1), mats.sillBoard));
   }
@@ -664,7 +667,8 @@ function buildStairs(h: HouseJ, mats: Materials, levels: Record<string, THREE.Gr
   const L = s.landing, T = s.topStep;
   // The landing and the top step sit on the slab: their underside starts 1.5 cm above the ceiling plane below (2.93),
   // so the two surfaces never coincide (no flicker) ...
-  const base = 2.945, lastTop = s.treads * s.rise;
+  const ceil0 = h.levels[0].wallZ[1], floor1 = h.levels[1].floorZ;
+  const base = ceil0 + 0.015, lastTop = s.treads * s.rise;
   a.add(box(L.rect[0], L.rect[1], base, L.rect[2], L.rect[3], L.z, mats.concrete));
   a.add(box(T.rect[0], T.rect[1], base, T.rect[2], T.rect[3], T.z, mats.concrete));
   // ... and they are closed down to the last tread, so nothing hangs in the air with a slot under it:
@@ -672,18 +676,19 @@ function buildStairs(h: HouseJ, mats: Materials, levels: Record<string, THREE.Gr
   const runY0 = s.y0, runY1 = s.y1, xEnd = s.x0 + s.treads * s.tread;
   a.add(box(xEnd - 0.06, runY0, lastTop - 0.01, xEnd, runY1, base + 0.02, mats.concrete));
   a.add(box(T.rect[0], runY0, lastTop - 0.01, T.rect[2], runY0 + 0.06, base + 0.02, mats.concrete));
-  world.solids.push(solidFromRect(L.rect, 2.57, L.z, 'floor'));
-  world.solids.push(solidFromRect(T.rect, 2.57, T.z, 'floor'));
+  const under = s.undersideZ ?? ceil0 - 0.36;
+  world.solids.push(solidFromRect(L.rect, under, L.z, 'floor'));
+  world.solids.push(solidFromRect(T.rect, under, T.z, 'floor'));
   // The attic floor is a flat surface and the ground-floor ceiling another, so along the rim of the stair opening there was nothing between them
   // (an empty slot 2.93 .. 3.34). Close it with the slab's edge faces: thin concrete plates set into the slab, their visible faces on the rim.
   const [vx0, vy0, , vy1] = h.stairs.void.rect;
-  const slabLo = 2.935, slabHi = 3.338, tb = 0.03;
+  const slabLo = ceil0 + 0.005, slabHi = floor1 - 0.002, tb = 0.03;
   a.add(box(vx0, vy0 - tb, slabLo, T.rect[0], vy0, slabHi, mats.concrete));                 // front edge along the flight (hall side)
   a.add(box(vx0 - tb, vy0, slabLo, vx0, vy1, slabHi, mats.concrete));                       // west edge of the opening
   a.add(box(T.rect[0] - tb, T.rect[1], T.z, T.rect[0], T.rect[3], slabHi, mats.concrete));   // riser from the hall floor down to the top step
   // balustrade around the stair void in the attic
   for (const [p, q] of s.railings) {
-    const z = 3.34;
+    const z = floor1;
     const alongX = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
     const [x0, x1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0])];
     const [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
@@ -864,15 +869,16 @@ function buildGutters(h: HouseJ, mats: Materials): THREE.Group {
   const roofH = makeRoofHeight(h.roof);
   const R = 0.07, offOut = 0.09, rimAbove = 0.16;       // gutter radius, distance outside the roof edge, rim height above the eave line
   const mat = mats.fascia;
+  const maxEaveZ = h.details.gutters?.maxEaveZ ?? 4.8;   // level edges above this are not eaves
   const zOf = (fl: { p: number[]; plane: number[] }, x: number, y: number) => fl.plane[0] * x + fl.plane[1] * y + fl.plane[2];
   for (const fl of h.roof.flashing ?? []) {
     const [x0, y0, x1, y1] = fl.p;
     const z = zOf(fl, x0, y0);
-    if (Math.abs(z - zOf(fl, x1, y1)) > 1e-3 || z > 4.8) continue;           // only level edges that are real low eaves
+    if (Math.abs(z - zOf(fl, x1, y1)) > 1e-3 || z > maxEaveZ) continue;           // only level edges that are real low eaves
     const full = Math.hypot(x1 - x0, y1 - y0);
     if (full < 1) continue;
     // runs stay separate at outer corners (a 12 cm gap); where the eave meets a gable wall the gutter runs right up to it
-    const meets = (ex: number, ey: number) => (h.roof.flashing ?? []).some((o) => o !== fl && (Math.abs(o.p[1] - o.p[3]) < 1e-6) !== (Math.abs(y1 - y0) < 1e-6) && [[o.p[0], o.p[1]], [o.p[2], o.p[3]]].some(([qx, qy]) => Math.hypot(qx - ex, qy - ey) < 0.02) && Math.abs(zOf(o, o.p[0], o.p[1]) - zOf(o, o.p[2], o.p[3])) < 1e-3 && zOf(o, o.p[0], o.p[1]) < 4.8);
+    const meets = (ex: number, ey: number) => (h.roof.flashing ?? []).some((o) => o !== fl && (Math.abs(o.p[1] - o.p[3]) < 1e-6) !== (Math.abs(y1 - y0) < 1e-6) && [[o.p[0], o.p[1]], [o.p[2], o.p[3]]].some(([qx, qy]) => Math.hypot(qx - ex, qy - ey) < 0.02) && Math.abs(zOf(o, o.p[0], o.p[1]) - zOf(o, o.p[2], o.p[3])) < 1e-3 && zOf(o, o.p[0], o.p[1]) < maxEaveZ);
     const gapA = meets(x0, y0) ? 0.12 : 0.0, gapB = meets(x1, y1) ? 0.12 : 0.0, len = full - gapA - gapB;
     const alongX = Math.abs(y1 - y0) < 1e-6;
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
@@ -902,8 +908,8 @@ function buildGutters(h: HouseJ, mats: Materials): THREE.Group {
       g.add(cap);
     }
   }
-  // downpipes only where the owner marked the outlets on the site photos (2026-11-22). Each leaves the gutter, takes the shortest 45-degree run
-  // to the wall under the overhang, and then goes straight down the wall face.
+  // downpipes only at the outlets listed for the house (details.gutters.downpipes). Each leaves the gutter, takes the shortest 45-degree run
+  // to the wall under the overhang, and then goes straight down the wall face. `wall` is the pipe axis: pipe radius + 3 mm off the face.
   const groundZ = h.outside.groundZ;
   const pipe = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
     const A = new THREE.Vector3(ax, az, ay), B = new THREE.Vector3(bx, bz, by);
@@ -914,13 +920,7 @@ function buildGutters(h: HouseJ, mats: Materials): THREE.Group {
     cyl.castShadow = true;
     g.add(cyl);
   };
-  const out = 0.04 + 0.003;                                      // pipe radius + 3 mm: the pipe touches the wall
-  const pipes: { name: string; o: [number, number]; w: [number, number]; z: number; floor: number }[] = [
-    { name: 'front, left block', o: [3.4, 10.197 + offOut], w: [3.4, 9.597 + out], z: 4.5, floor: groundZ },
-    { name: 'east, garage', o: [14.6 + offOut, 12.5], w: [14.001 + out, 12.5], z: 3.19, floor: groundZ },   // ~50 cm from the garage's front-east corner (owner marked it on a screenshot)
-    { name: 'back, east part', o: [13.4, -0.6 - offOut], w: [13.4, 0.597 - out], z: 4.03, floor: groundZ },   // the back wall here is at y 0.597 (stepped back from the 0.0 of the corner bays)
-    { name: 'back, over the terrace pier', o: [0.32, -0.6 - offOut], w: [0.32, -0.004 - out], z: 4.03, floor: -0.02 },   // down the front of the west terrace pier (x 0-0.64, face y 0.0) to the terrace floor   // ends on the terrace slab (top 3.33)
-  ];
+  const pipes = (h.details.gutters?.downpipes ?? []).map((d) => ({ name: d.name, o: d.outlet, w: d.wall, z: d.z, floor: d.floor ?? groundZ }));
   for (const p of pipes) {
     const zOut = p.z + rimAbove - R;                             // bottom of the gutter at the outlet
     const dist = Math.hypot(p.w[0] - p.o[0], p.w[1] - p.o[1]);

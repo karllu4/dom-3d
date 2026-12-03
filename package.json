@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "data": ".venv/bin/python -I tools/build_house.py",
+    "new-house": "python3 -I tools/new_house.py",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",

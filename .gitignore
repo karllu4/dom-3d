@@ -4,4 +4,4 @@ dist
 __pycache__
 
 # architect's plan drawings: kept locally, not published
-public/plans/
+public/houses/*/plans/
