@@ -164,6 +164,7 @@ body.menu-open #sim-time { display: none; }
 .clinker-toggle { margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip); align-self: flex-start; font-size: 13px; }
 .clinker-toggle.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
 
+#hurt { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(200,0,0,.55), rgba(150,0,0,.95)); opacity: 0; pointer-events: none; z-index: 5; }
 #colours-box { margin: 10px 0; }
 #colours-box > summary { cursor: pointer; font-weight: 600; font-size: 1.05em; padding: 4px 0; list-style: none; user-select: none; }
 #colours-box > summary::-webkit-details-marker { display: none; }
@@ -173,3 +174,6 @@ body.menu-open #sim-time { display: none; }
 
 #picks { position: fixed; left: 12px; bottom: 12px; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(20,22,26,.82); color: #fff; font: 12px/1.45 ui-monospace, monospace; border-radius: 8px; white-space: pre-wrap; pointer-events: none; z-index: 20; }
 #picks.hidden { display: none; }
+
+#lives { position: fixed; left: 16px; top: 108px; font-size: 26px; letter-spacing: 3px; color: #e53b4a; text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; z-index: 6; }
+#lives .off { color: rgba(255,255,255,.28); }
