@@ -34,6 +34,10 @@ spawn point, roof thickness). Requires the Python venv: `python3 -m venv .venv &
 
 Orientation (fitted on the geoportal orthophoto, `site` in the config): the entrance/garage side (plan down) faces **115° (ESE)**, plan right faces 25° (NNE). Sun is computed for 53.19°N 18.08°E; set month and time in the menu. The minimap has a north arrow.
 
+## Plot and neighbourhood
+
+`H` shows / hides it: building plot **86/32** (Osielsko, 768 m²) as a red line with corner posts (also dashed on the minimap), neighbouring parcel lines, roads, neighbour houses as plain blocks with hip roofs, and simple trees on the overgrown plots. Neighbour houses and trees cast sun shadows, visible within about 22 m of the house; their heights are assumed and the ground is flat, so treat these shadows as indicative. Parcels and registered buildings come from the national cadastre (GUGiK ULDK): `tools/fetch_surroundings.py` writes `data/surroundings.json`, `npm run data` converts it to plan coordinates. The house position on the plot (`site.origin2180`) is fitted on the 2024 orthophoto (construction stage). The 2025 one, with the finished roof, differs by about 2.5–3 m (aerial photos lean tall objects), so treat the position as ±3 m. It is then set so that every wall is at least 4.2 m from the boundary, as kept on site; the distances in the model are not measurements.
+
 ## Rendering
 
 - Photo-scanned PBR materials (colour + normal + roughness) from Poly Haven (CC0), fetched and colour-graded by

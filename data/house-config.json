@@ -141,7 +141,7 @@
 
   "outside": { "groundZ": -0.32, "terraces": [
     { "name": "taras zadaszony", "rect": [-0.3, -1.6, 3.6, 1.6], "z": -0.02 },
-    { "name": "wejście: piasek (stan obecny, bez kostki)", "rect": [-1.0, 9.597, 16.0, 24.0], "z": -0.305, "material": "sand" },
+    { "name": "wejście: piasek (stan obecny, bez kostki)", "rect": [-1.0, 9.597, 16.0, 21.0], "z": -0.305, "material": "sand" },
     { "name": "wejście: kruszywo przed drzwiami", "rect": [4.405, 9.597, 6.695, 10.35], "z": -0.1, "material": "gravel" }
   ] },
 
@@ -262,8 +262,8 @@
     {"type": "wardrobe", "rect": [2.461, 6.016, 4.76, 6.608], "z": 3.34, "h": 2.8, "front": "y1", "builtin": true}
   ],
 
-  "_site": "Location from geoportal (owner link). Orientation fitted on the PZGiK orthophoto: the entrance/garage side (plan +y, 'down') faces bearing 115 deg (ESE); plan +x (right) faces 25 deg (NNE).",
-  "site": { "lat": 53.191005, "lon": 18.081286, "planDownBearingDeg": 115 },
+  "_site": "Location from geoportal (owner link). Orientation fitted on the PZGiK orthophoto: the entrance/garage side (plan +y, 'down') faces bearing 115 deg (ESE); plan +x (right) faces 25 deg (NNE). origin2180 / gridBearingDeg: position of plan (0,0) and grid azimuth of plan +y in EPSG:2180, fitted by laying the ground-floor walls on the slab in the 2024-10-18 high-resolution orthophoto; the roof in the 2025-07-02 orthophoto sits about 2.5-3 m off that fit (photo lean not corrected), so treat the position as +/- 3 m until checked against the site plan or a tape measurement; plot 86/32. Then moved 1.2 m from the photo fit so that every wall is at least 4.2 m from the boundary (owner: the 4 m minimum is kept on site; 0.2 m allowed for insulation).",
+  "site": { "lat": 53.191005, "lon": 18.081286, "planDownBearingDeg": 115, "origin2180": [438654.34, 592129.56], "gridBearingDeg": 115.7 },
 
   "spawn": { "x": 6.6, "y": 17.5, "yawDeg": 0 }
 }

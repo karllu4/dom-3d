@@ -104,16 +104,18 @@ async function main() {
   scene.add(sky);
 
   const center = new THREE.Vector3(7, 3, 6.5);
+  // far enough that neighbour houses and trees between the sun and the plot are inside the shadow camera
+  const SUN_DIST = 100;
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
-  sun.position.copy(center).addScaledVector(sunDir, 30);
+  sun.position.copy(center).addScaledVector(sunDir, SUN_DIST);
   sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.set(isTouch ? 2048 : 4096, isTouch ? 2048 : 4096);
   const sc = sun.shadow.camera;
-  sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 5; sc.far = 70;
-  sun.shadow.bias = -0.0004;
+  sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 160;   // shadows are received on and around the plot
+  sun.shadow.bias = -0.00016;       // in depth-range units: about 2.5 cm
   sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = 6;            // soft penumbra: sunlight through a hazy, partly cloudy sky
+  sun.shadow.radius = 4;            // soft penumbra: sunlight through a hazy, partly cloudy sky
   sun.shadow.blurSamples = 16;
   scene.add(sun, sun.target);
   let sunBase = 1.7;
@@ -122,7 +124,7 @@ async function main() {
     const sp = sunPosition(site.lat, site.lon, sunState.month, 15, sunState.hour);
     sunDir.copy(bearingToWorld(sp.azimuth, Math.max(sp.elevation, -4), site.planDownBearingDeg));
     su.sunPosition.value.copy(sunDir);
-    sun.position.copy(center).addScaledVector(sunDir, 30);
+    sun.position.copy(center).addScaledVector(sunDir, SUN_DIST);
     const up = THREE.MathUtils.clamp(sp.elevation / 12, 0, 1);       // fade in after sunrise
     sunBase = 1.25 * up;               // softened (hazy Polish sky)
     sun.intensity = sunBase;
@@ -407,6 +409,12 @@ async function main() {
     overview: toggleOverview,
     finish: () => setFinish((finishMode + 1) % 3),
     furniture: () => { furniture.visible = !furniture.visible; for (const s of hs.world.solids) if (s.tag === 'furniture') s.off = !furniture.visible; $('t-furniture').classList.toggle('on', furniture.visible); },
+    site: () => {
+      const g = hs.root.getObjectByName('surroundings')!;
+      g.visible = !g.visible;
+      for (const s of hs.world.solids) if (s.tag === 'neighbour') s.off = !g.visible;
+      $('t-site').classList.toggle('on', g.visible);
+    },
   };
   $('t-measure').onclick = () => toggleTape();
   $('ov-roof').onclick = () => { setRoof(!state.roof); syncToggles(); };
@@ -415,7 +423,7 @@ async function main() {
   for (const k of Object.keys(actions)) $(`t-${k}`).onclick = () => { actions[k](); syncToggles(); };
   let navMode = false;
   addEventListener('keydown', (e) => {
-    const map: Record<string, string> = { KeyP: 'plan', KeyR: 'roof', KeyU: 'upper', KeyO: 'overview', KeyI: 'finish', KeyF: 'furniture' };
+    const map: Record<string, string> = { KeyP: 'plan', KeyR: 'roof', KeyU: 'upper', KeyO: 'overview', KeyI: 'finish', KeyF: 'furniture', KeyH: 'site' };
     const a = map[e.code];
     if (navMode && e.code === 'KeyF') { /* flight, handled below */ } else if (a) { actions[a](); syncToggles(); }
     if (e.code === 'KeyM') $('minimap').classList.toggle('hidden');
@@ -659,7 +667,7 @@ async function main() {
       const hint = $('hint');
       hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} door · ${near.label}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
       hint.classList.toggle('hidden', !near);
-      minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg);
+      minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg, house.surroundings?.plot);
       $('coords').textContent = `x ${player.pos.x.toFixed(2)}  y ${player.pos.y.toFixed(2)}  level ${player.feet >= 0 ? '+' : ''}${player.feet.toFixed(2)} m${player.crouch ? '  · crouching' : ''}${player.ghost ? '  · GHOST' : player.fly ? '  · FLYING' : ''}${navMode ? '  · NAV' : ''}`;
     }
     tape.update(innerWidth, innerHeight, snap);

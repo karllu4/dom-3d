@@ -263,6 +263,26 @@ def build_roof(rc):
             'rafter': rf, 'rafters': rafters, 'hips': hips, 'steps': steps, 'ties': ties, 'tie': {k_: v_ for k_, v_ in (tc or {}).items() if k_ != 'levels'}}
 
 
+# ---------------------------------------------------------------- surroundings
+def surroundings(levels):
+    """Cadastral plot + simplified neighbourhood (data/surroundings.json, EPSG:2180) in plan coordinates."""
+    d = json.load(open(os.path.join(ROOT, 'data', 'surroundings.json')))
+    e0, n0 = cfg['site']['origin2180']                 # plan (0, 0) on the national grid
+    b = math.radians(cfg['site']['gridBearingDeg'])    # grid azimuth of plan +y ('down')
+    def plan(p):
+        de, dn = p[0] - e0, p[1] - n0
+        return [round(-de * math.cos(b) + dn * math.sin(b), 2), round(de * math.sin(b) + dn * math.cos(b), 2)]
+    def rings(key):
+        return [[plan(p) for p in r] for r in d[key]]
+    plot = Polygon([plan(p) for p in d['plot']])
+    print(f"[site] plot {d['plotId']}: {plot.area:.0f} m2, perimeter {plot.length:.1f} m")
+    walls = unary_union([Polygon(w['outer']) for lv in levels for w in lv['walls']])
+    gap = walls.distance(plot.exterior)
+    print(f"[site] closest wall to the plot boundary: {gap:.2f} m" + ('  WARNING: under 4 m' if gap < 4 else ''))
+    return {'plotId': d['plotId'], 'plot': [plan(p) for p in d['plot']], 'parcels': rings('parcels'),
+            'roads': rings('roads'), 'woods': rings('woods'), 'buildings': rings('buildings')}
+
+
 # ---------------------------------------------------------------- main
 def main():
     plans = cfg['plansDir']
@@ -733,6 +753,7 @@ def main():
         out['lighting'] = labels_out
         print(f"[light] {sum(len(l.get('lamps', [])) for l in labels_out)} ceiling lamps, {sum(len(l.get('downlights', [])) for l in labels_out)} downlights, {sum(len(l.get('battens', [])) for l in labels_out)} battens, {sum(len(l['cove']) for l in labels_out)} cove lines")
     print(f"[roof] {len(out['roof']['faces'])} faces")
+    out['surroundings'] = surroundings(out['levels'])
     json.dump(out, open(os.path.join(ROOT, 'public', 'house.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print('wrote public/house.json')
 

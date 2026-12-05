@@ -48,7 +48,7 @@ export class Minimap {
   private T = (x: number, y: number): [number, number] =>
     [this.W / 2 + (x - this.view.cx) * this.view.s, this.H / 2 + (y - this.view.cy) * this.view.s];
 
-  draw(level: LevelJ, px: number, py: number, angle: number, current: string | null, planDownBearing = 90) {
+  draw(level: LevelJ, px: number, py: number, angle: number, current: string | null, planDownBearing = 90, plot?: [number, number][]) {
     const g = this.g, T = this.T;
     // target view: house bounds + player (with margin), fitted into the canvas
     const [hx0, hy0, hx1, hy1] = Minimap.HOUSE;
@@ -73,6 +73,10 @@ export class Minimap {
       r.forEach(([x, y], i) => (i ? g.lineTo(...T(x, y)) : g.moveTo(...T(x, y))));
       g.closePath();
     };
+    if (plot) {   // building plot boundary
+      path(plot);
+      g.strokeStyle = '#ff3b1f'; g.lineWidth = 1.5; g.setLineDash([5, 3]); g.stroke(); g.setLineDash([]);
+    }
     for (const r of level.rooms) {
       path(r.outer);
       g.fillStyle = r.ids.includes(current ?? '') ? roomHi : roomC;

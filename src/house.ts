@@ -3,6 +3,7 @@ import type { HouseJ, LevelJ, OpeningJ, Pt, Rect } from './types';
 import { flatGeometry, pointInPoly, prismGeometry, rectPoly, slopedGeometry, slopedSkirt } from './geometry';
 import { clipAboveRoof, roofClipDepthMaterial, TILE_GAUGE, TILE_GAUGE_RANGE, type Materials } from './materials';
 import { makeRoofHeight, roofGLSL } from './roof';
+import { buildSurroundings } from './surroundings';
 import { World, solidFromPoly, solidFromRect, solidFromSegment, type Solid } from './physics';
 
 export interface HouseScene {
@@ -262,6 +263,7 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
   const roof = buildRoof(h, mats);
   root.add(roof);
   buildOutside(h, mats, root, world);
+  root.add(buildSurroundings(h, world));
   root.add(buildGutters(h, mats));
 
   // planned attic ceiling & insulation (toggle I): wool group and plasterboard group, both hidden at start
@@ -945,9 +947,9 @@ function buildGutters(h: HouseJ, mats: Materials): THREE.Group {
 
 function buildOutside(h: HouseJ, mats: Materials, root: THREE.Group, world: World) {
   const gz = h.outside.groundZ;
-  const ground = mesh(flatGeometry(rectPoly([-60, -60, 75, 75] as Rect), gz, true), mats.grass, false);
+  const ground = mesh(flatGeometry(rectPoly([-130, -130, 140, 140] as Rect), gz, true), mats.grass, false);
   root.add(ground);
-  world.solids.push(solidFromRect([-60, -60, 75, 75], gz - 1, gz, 'ground'));
+  world.solids.push(solidFromRect([-130, -130, 140, 140], gz - 1, gz, 'ground'));
   for (const t of h.outside.terraces) {
     const m = t.material === 'sand' ? mats.sand : t.material === 'gravel' ? mats.gravel : mats.paving;
     root.add(mesh(prismGeometry(rectPoly(t.rect), gz, t.z), [m, m, m], false));
