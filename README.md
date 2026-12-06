@@ -36,7 +36,7 @@ Orientation (fitted on the geoportal orthophoto, `site` in the config): the entr
 
 ## Plot and neighbourhood
 
-`H` shows / hides it: building plot **86/32** (Osielsko, 768 m²) as a red line with corner posts (also dashed on the minimap), neighbouring parcel lines, roads, neighbour houses as plain blocks with hip roofs, and simple trees on the overgrown plots. Neighbour houses and trees cast sun shadows, visible within about 22 m of the house; their heights are assumed and the ground is flat, so treat these shadows as indicative. Parcels and registered buildings come from the national cadastre (GUGiK ULDK): `tools/fetch_surroundings.py` writes `data/surroundings.json`, `npm run data` converts it to plan coordinates. The house position on the plot (`site.origin2180`) is fitted on the 2024 orthophoto (construction stage). The 2025 one, with the finished roof, differs by about 2.5–3 m (aerial photos lean tall objects), so treat the position as ±3 m. It is then set so that every wall is at least 4.2 m from the boundary, as kept on site; the distances in the model are not measurements.
+`H` shows / hides it: building plot **86/32** (Osielsko, 768 m²) as a red line with corner posts (also dashed on the minimap), neighbouring parcel lines, roads, neighbour houses as plain blocks with hip roofs, and winter vegetation. From the site photos of 2026-12-05 (hand-entered in `data/neighbourhood.json`, positions and heights estimated): young pines with bare birches and oaks, dry goldenrod and grass, the plot's wire fence on wooden posts (opening in front of the garage assumed), the neighbour's thuja hedges and lawn, street fences, house no. 20 with a gable roof, a shed, a car, doors and windows on the walls facing us. Neighbour houses and trees cast sun shadows, visible within about 22 m of the house; their heights are assumed and the ground is flat, so treat these shadows as indicative. Parcels and registered buildings come from the national cadastre (GUGiK ULDK): `tools/fetch_surroundings.py` writes `data/surroundings.json`, `npm run data` converts it to plan coordinates. The house position on the plot (`site.origin2180`) is fitted on the 2024 orthophoto (construction stage). The 2025 one, with the finished roof, differs by about 2.5–3 m (aerial photos lean tall objects), so treat the position as ±3 m. It is then set so that every wall is at least 4.2 m from the boundary, as kept on site; the distances in the model are not measurements.
 
 ## Rendering
 
@@ -49,7 +49,7 @@ Orientation (fitted on the geoportal orthophoto, `site` in the config): the entr
 
 - Floors: raw concrete screed at finished level ±0.00 (garage −0.15, attic +3.34, room 2/8 +2.99).
 - Floors: one continuous concrete surface per floor height, running through all doorways (no sill blocks in doors).
-- Inside walls plastered; ground-floor ceilings plastered at +2.93 (garage +2.57).
+- Inside walls and ceilings (incl. the attic plasterboard) finished with smooth putty and matt white paint, ahead of the site; ground-floor ceilings at +2.93 (+2.57 in the garage and under the stair landing and 2/7, per section B-B). Upper floors are shown at the finished levels +3.34 / +2.99: the 10 cm EPS + 5 cm screed laid on site is layer B of the plan, leaving about 2 cm for the covering. 2/7 has the same ceiling level as the hall (about +6.15, inferred from the sections).
 - Outside (site photos, Oct 2026): raw aerated-concrete blocks with a grey concrete ring-beam band at slab level; no render/EPS yet (EPS only in patches, not modelled).
 - Anthracite metal flashing around all roof edges (verge + eaves), per site photo.
 - Planned attic ceiling (key `I`: off → insulation → finished): flat plasterboard ceiling 2.80 m above each room floor; slopes: 5 cm vent gap, 15 cm wool between rafters, 15 cm under, 2×12.5 mm plasterboard; 30 cm wool on the flat ceiling (`atticFinish` in the config).
@@ -69,7 +69,8 @@ Orientation (fitted on the geoportal orthophoto, `site` in the config): the entr
 - Windows per the WIKĘD offers (confirmed by owner): black HS 2440 in OB1 (arcade, opening widened symmetrically
   from 1.80 m), HS MOVE 1935 in W2 (kitchen/dining). Kitchen corner window glazing meets at the corner.
 - Roof covering: Braas Turmalin, Anthrazit (matt engobe), per the Braas datasheet GD 356 (03/2016): tile 475 x 280 mm, cover width 240 mm, cover length 355–380 mm (each roof face gets a whole number of courses, first nose at the eave, first column at the verge), 25–30 mm thick, laid in straight columns, 11.0–11.7 tiles/m², 4.4 kg, minimum pitch 25°.
-- All window frames incl. both HS sliding doors in Winchester wood decor. Roof windows 78×118 (2× over 2/6, 2× over 2/8), roof hatch 45×55,
+- All window frames incl. both HS sliding doors in Winchester wood decor. Loft ladder 60×120 in the ceiling of 2/7, long side from the window towards the corridor door (owner's choice; the plan draws the hatch in 2/1), four downlights beside it. `E` opens it: the lid swings down and the ladder comes down towards the window; walk to its foot facing the corridor and press `W` to climb onto boards laid on the collar ties (`S` to come down). Part of the finished ceiling layer (`I`).
+- Roof windows 78×118 (2× over 2/6, 2× over 2/8), roof hatch 45×55,
   chimney 0.88×0.74 to +8.99 in grey clinker — all positioned from *Rzut dachu* (`roofItems` / `chimney` in the config).
 
 ## Dev tools

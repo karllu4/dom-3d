@@ -4,6 +4,7 @@ import { flatGeometry, pointInPoly, prismGeometry, rectPoly, slopedGeometry, slo
 import { clipAboveRoof, roofClipDepthMaterial, TILE_GAUGE, TILE_GAUGE_RANGE, type Materials } from './materials';
 import { makeRoofHeight, roofGLSL } from './roof';
 import { buildSurroundings } from './surroundings';
+import { LoftLadder } from './loftLadder';
 import { World, solidFromPoly, solidFromRect, solidFromSegment, type Solid } from './physics';
 
 export interface HouseScene {
@@ -106,7 +107,9 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
       else if (passable && !isAttic && o.sill > z0 + 0.01) addWall(r, z0, o.sill - 0.005, false); // hidden support below the floor
       // attic balcony doors sit on the outer face of a 44 cm wall: the wall must run up to the threshold (the floor slab does not reach through it)
       else if (passable && isAttic && o.kind === 'balcony' && o.sill > z0 + 0.01) addWall(r, z0, o.sill - 0.005, false);
-      if (o.head < z1 - 0.01) addWall(r, o.head, z1, true);
+      // interior doors in the attic: the lintel stops just above the finished ceiling, the attic space above is open
+      const lintelTop = isAttic && o.kind === 'door' && h.atticFinish?.interiorWallTop ? Math.min(z1, h.atticFinish.interiorWallTop) : z1;
+      if (o.head < lintelTop - 0.01) addWall(r, o.head, lintelTop, true);
       if (o.door) {
         const sub = () => { const grp = new THREE.Group(); g.add(grp); return grp; };
         const pg = sub();
@@ -159,6 +162,14 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
     ov.visible = false;
     overlays[lv.id] = ov;
     g.add(ov);
+  }
+
+  // lowered slab under the stair landing and 2/7 (section B-B): hidden together with the ground-floor ceilings
+  for (const sl of h.loweredSlabs ?? []) {
+    let cg = levels['parter'].getObjectByName('ceilings') as THREE.Group | undefined;
+    if (!cg) { cg = new THREE.Group(); cg.name = 'ceilings'; levels['parter'].add(cg); }
+    cg.add(mesh(prismGeometry(rectPoly(sl.rect), sl.bottom, sl.top), [mats.ceiling, mats.ceiling, mats.ceiling]));
+    world.solids.push(solidFromRect(sl.rect, sl.bottom, sl.top, 'beam'));
   }
 
   // downstand beams (podciągi) below the ground-floor ceiling
@@ -291,6 +302,8 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
         board.add(mesh(flatGeometry(fp, r.ceil, false), boardM));
       }
     }
+    // loft ladder in the ceiling of 2/7 (opens with E, climbable): part of the finished ceiling layer
+    if (h.loftHatch) doors.push(new LoftLadder(board, h.loftHatch, mats, world));
     // insulation tunnel round the steel ridge beam where it hangs below the rising ceiling (north end of 2/8)
     const bt = af.beamTunnel, rcPlane = Object.values(af.risingCeiling ?? {})[0]?.plane;
     const tb = bt ? h.steel?.roofBeams?.[bt.beam] : undefined;
@@ -957,7 +970,7 @@ function buildOutside(h: HouseJ, mats: Materials, root: THREE.Group, world: Worl
   }
 }
 
-export interface Openable { open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
+export interface Openable { noun?: string; open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
 
 /**
  * Sectional garage door (Hörmann-style): panels with horizontal ribs, closed = vertical just inside the

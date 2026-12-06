@@ -5,7 +5,7 @@ import { solidFromRect } from './physics';
 import { makeRoofHeight } from './roof';
 import { pointInPoly } from './geometry';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { pbr } from './materials';
+import { pbr, paintedWhite } from './materials';
 import { buildMacaw } from './parrot';
 
 /**
@@ -21,7 +21,7 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
   const oak = pbr('oak', 1.83, { roughness: 0.7 }), white = M(0xf2efe8, 0.45), anth = M(0x2f3236, 0.5, 0.2), worktop = M(0x3a3a3c, 0.35);
   const fabric = pbr('wool', 0.45, { color: 0xa39e96 }, 0.8), fabricDark = pbr('wool', 0.45, { color: 0x7d7973 }, 0.8), steel = M(0xb9bcc0, 0.3, 0.8), glassBlack = M(0x111214, 0.15, 0.3);
   const rugMat = pbr('jute', 0.4, { color: 0xf4efe6 }, 1.2);
-  const plasterboard = pbr('plaster', 1.2, { color: 0xfbfaf6, roughness: 0.92 }, 0.12);
+  const plasterboard = paintedWhite();
   const roofH = makeRoofHeight(h.roof, true);              // underside of the rafters (bay roofs only over their walls)
 
   // soft upholstery gets generously rounded edges, everything else a small arris (real furniture never has knife edges)

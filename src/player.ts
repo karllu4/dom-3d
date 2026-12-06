@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import type { World } from './physics';
+import type { LoftLadder } from './loftLadder';
 
 const RADIUS = 0.22;
 const EYE = 1.72, HEIGHT = 1.85; // eye level 172 cm (owner), body ~185 cm
@@ -19,6 +20,9 @@ export class Player {
   /** flight (Minecraft style: Space up, C down, no gravity) and ghost mode (flight that also passes through every obstacle) */
   fly = false;
   ghost = false;
+  ladders: LoftLadder[] = [];
+  /** eye height override while on a ladder */
+  eye: number | null = null;
   /** on-screen joystick (phones): x right, y down, -1..1; `active` = walking without pointer lock */
   touch = { x: 0, y: 0, active: false };
 
@@ -52,6 +56,7 @@ export class Player {
   get height() { return this.crouch && !this.fly ? HEIGHT_CROUCH : HEIGHT; }
 
   teleport(x: number, y: number, feet: number, yawDeg?: number) {
+    for (const l of this.ladders) l.abort(this);
     this.pos = { x, y };
     const g = this.world.groundAt(x, y, feet + 0.1);
     this.feet = Number.isFinite(g) ? g : feet;
@@ -83,6 +88,14 @@ export class Player {
       if (k.has('Space')) v += 1;
       if (k.has('ShiftLeft')) v -= 1;                                 // left Shift = down
       if (v) { this.feet += v * 6 * dt; this.vz = 0; }
+    }
+    const view = new THREE.Vector3();
+    this.camera.getWorldDirection(view).setY(0).normalize();
+    const forward = this.controls.isLocked || this.touch.active ? Math.max(-1, Math.min(1, f)) : 0;
+    if (!this.fly && this.ladders.some((l) => l.climb(this, forward, [view.x, view.z], dt))) {
+      this.vz = 0;
+      this.syncCamera(dt);
+      return;
     }
     if ((this.controls.isLocked || this.touch.active) && (f || s)) {
       const dir = new THREE.Vector3();
@@ -133,7 +146,7 @@ export class Player {
   }
 
   private syncCamera(dt = 1) {
-    const target = this.feet + (this.crouch && !this.fly ? EYE_CROUCH : EYE);
+    const target = this.feet + (this.eye ?? (this.crouch && !this.fly ? EYE_CROUCH : EYE));
     // smooth only upward steps (stairs); falling follows directly
     this.eyeSmooth = target > this.eyeSmooth ? this.eyeSmooth + (target - this.eyeSmooth) * Math.min(1, dt * 14) : target;
     this.camera.position.set(this.pos.x, this.eyeSmooth, this.pos.y);

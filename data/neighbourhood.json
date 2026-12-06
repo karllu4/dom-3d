@@ -1,0 +1,25 @@
+{
+ "_comment": "Hand-entered from the owner's site photos (2026-12-05) and the orthophoto. Points are EPSG:2180 [easting, northing]. Houses are matched to the cadastre footprint containing 'at'; features lie on the wall facing our house, t = 0..1 from left to right as seen from there. Positions of small objects are estimates.",
+ "houses": [
+  {"at": [438610, 592132], "roof": "hip", "pitch": 28, "eave": 3.1, "skylights": 2, "features": [
+    {"type": "terrace", "t": 0.25, "w": 4.6, "h": 2.5}, {"type": "window", "t": 0.62, "w": 0.9, "h": 2.2, "sill": 0.1}, {"type": "window", "t": 0.85, "w": 1.0, "h": 0.8, "sill": 1.4}]},
+  {"at": [438642.5, 592091.5], "roof": "gable", "pitch": 35, "eave": 2.9, "features": [
+    {"type": "window", "t": 0.55, "w": 1.0, "h": 1.4, "sill": 1.0, "frame": "wood"}, {"type": "door", "t": 0.9, "w": 1.1, "h": 2.2, "color": "wood"}, {"type": "number", "t": 0.1, "text": "20"}]},
+  {"at": [438738.7, 592145.3], "roof": "hip", "pitch": 28, "eave": 3.0, "skylights": 1, "features": [
+    {"type": "door", "t": 0.3, "w": 1.6, "h": 2.3, "color": "dark"}, {"type": "window", "t": 0.7, "w": 1.9, "h": 1.4, "sill": 0.9, "lit": true}]},
+  {"at": [438733.6, 592122], "roof": "hip", "pitch": 28, "eave": 3.0, "features": [
+    {"type": "door", "t": 0.55, "w": 4.8, "h": 2.3, "color": "grey"}, {"type": "window", "t": 0.1, "w": 1.0, "h": 1.2, "sill": 1.0}, {"type": "window", "t": 0.9, "w": 1.6, "h": 1.2, "sill": 1.0}]},
+  {"at": [438732, 592096.5], "roof": "hip", "pitch": 30, "eave": 3.0, "features": [
+    {"type": "window", "t": 0.25, "w": 1.8, "h": 1.3, "sill": 0.9}, {"type": "window", "t": 0.75, "w": 1.8, "h": 1.3, "sill": 0.9}]}
+ ],
+ "goldenrod": ["87/25", "86/36"],
+ "mixed": ["86/33", "86/31"],
+ "grass": ["86/32", "86/30", "86/25", "87/7", "101/11"],
+ "lawns": ["100/16"],
+ "hedges": [[[438629.6, 592107.9], [438640.2, 592127.0]], [[438589.0, 592128.8], [438628.4, 592106.7]]],
+ "chainlink": [[[438630.2, 592108.2], [438640.9, 592127.2]]],
+ "streetFences": [[[438711.74, 592087.5], [438715.74, 592112.18]], [[438715.74, 592112.18], [438719.73, 592136.84]], [[438719.73, 592136.84], [438723.73, 592161.5]]],
+ "sheds": [{"from": [438656.0, 592086.6], "to": [438658.6, 592085.1], "width": 2.0, "height": 2.2}],
+ "cars": [{"from": [438662.0, 592090.0], "to": [438665.9, 592088.0], "color": "#27408b"}],
+ "mounds": [{"at": [438647.0, 592118.5], "radius": 2.4, "height": 1.0}, {"at": [438644.5, 592131.5], "radius": 2.0, "height": 0.7}]
+}

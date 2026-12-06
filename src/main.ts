@@ -11,6 +11,7 @@ import { makeMaterials } from './materials';
 import { FACADE_STYLES, PAL_WALL, PAL_DOOR, PAL_GATE, applyFacadeUniforms, clinkerLayers, clinkerPair, CLINKER_DEFAULT, PAL_CLINKER } from './facade';
 import type { FacadeStyle, Layer, Swatch } from './facade';
 import { buildHouse } from './house';
+import { LoftLadder } from './loftLadder';
 import { Player } from './player';
 import { Minimap, roomAt, levelForFeet } from './hud';
 import { sunPosition, bearingToWorld } from './sun';
@@ -409,6 +410,7 @@ async function main() {
     overview: toggleOverview,
     finish: () => setFinish((finishMode + 1) % 3),
     furniture: () => { furniture.visible = !furniture.visible; for (const s of hs.world.solids) if (s.tag === 'furniture') s.off = !furniture.visible; $('t-furniture').classList.toggle('on', furniture.visible); },
+    clinker: () => { look.clinker = !look.clinker; applyLook(); },
     site: () => {
       const g = hs.root.getObjectByName('surroundings')!;
       g.visible = !g.visible;
@@ -561,7 +563,7 @@ async function main() {
     eb.onclick = () => { const t = entranceDoors.find((d) => d.variant === 'temporary')!.active; for (const d of entranceDoors) d.setActive?.(d.variant === 'temporary' ? !t : !!t); syncDoor(); };
     colBox.appendChild(eb); syncDoor();
   }
-  colourRows.clinker = { sync: () => { clk.classList.toggle('on', look.clinker); clk.textContent = `Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design): ${look.clinker ? 'on' : 'off'}`; } };
+  colourRows.clinker = { sync: () => { $('t-clinker').classList.toggle('on', look.clinker); clk.classList.toggle('on', look.clinker); clk.textContent = `Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design): ${look.clinker ? 'on' : 'off'}`; } };
   // clinker colour: the Cerrad Piatto tones plus any colour (the entrance recess and under the kitchen window)
   {
     const row = document.createElement('div'); row.className = 'crow';
@@ -605,6 +607,8 @@ async function main() {
     composer.setSize(innerWidth, innerHeight);
   });
 
+  const ladders = hs.doors.filter((d): d is LoftLadder => d instanceof LoftLadder);
+  player.ladders = ladders;
   const nearestDoor = () => {
     let best = null as (typeof hs.doors)[number] | null, bd = 3.0;
     for (const d of hs.doors) {
@@ -665,8 +669,10 @@ async function main() {
       if (level.id !== lastLevel) { lastLevel = level.id; setPlan(state.plan); }
       const near = nearestDoor();
       const hint = $('hint');
-      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} door · ${near.label}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
-      hint.classList.toggle('hidden', !near);
+      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} ${near.noun ?? 'door'}${near.noun ? '' : ` · ${near.label}`}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
+      const climbing = ladders.map((l) => l.hint(player)).find(Boolean);
+      if (climbing) hint.textContent = climbing;
+      hint.classList.toggle('hidden', !near && !climbing);
       minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg, house.surroundings?.plot);
       $('coords').textContent = `x ${player.pos.x.toFixed(2)}  y ${player.pos.y.toFixed(2)}  level ${player.feet >= 0 ? '+' : ''}${player.feet.toFixed(2)} m${player.crouch ? '  · crouching' : ''}${player.ghost ? '  · GHOST' : player.fly ? '  · FLYING' : ''}${navMode ? '  · NAV' : ''}`;
     }

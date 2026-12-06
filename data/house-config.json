@@ -126,6 +126,10 @@
     ]
   },
 
+  "_loweredSlabs": "Przekroj B-B: between axes 4 and 5 the slab under the stair landing and 2/7 (floor +2.99) is the lowered one, soffit +2.57. 2.99 - 17 cm floor (layer B: 10 cm EPS + 5 cm screed + covering) - 24 cm slab = 2.58.",
+  "loweredSlabs": [ { "rect": [10.52, 4.17, 13.561, 6.367], "bottom": 2.57, "top": 2.93 } ],
+  "_loftHatch": "Loft ladder 60x120 cm in the finished attic ceiling of 2/7 (owner, 2026-12-05; Rzut poddasza draws the hatch in 2/1 in front of the 2/7 door). Long side from the window towards the corridor door; hinged at the corridor end, the ladder comes down towards the window and its foot stands at x = 12.05 + run. ceilZ = ceilingAt of 2/7. Deck = boards on the collar ties (J1 +6.79, 20 cm deep) that you climb onto; the hole is the hatch; clear of the chimney (y < 4.75).",
+  "loftHatch": { "rect": [12.05, 4.95, 13.25, 5.55], "hinge": "x0", "floorZ": 2.99, "ceilZ": 6.14, "run": 1.27, "boxHeight": 0.14, "label": "loft ladder 120x60", "deck": { "rect": [0.7, 4.8, 13.5, 5.6], "hole": [12.05, 4.95, 13.25, 5.55], "z": 7.01 } },
   "_roofItems": "Read from Rzut dachu. center = plan point; w = width along the eave, l = length up the slope. Holes are cut through the roof so they show inside the attic.",
   "roofItems": [
     { "id": "okno-dachowe-2/6-a", "kind": "window", "center": [10.41, 1.575], "w": 0.78, "l": 1.18 },
@@ -146,7 +150,7 @@
   ] },
 
   "_atticFinish": "wallFills: wool + plasterboard panels on a wall face (y = wall plane, n = +1 into the room towards +y, poly = [x, z] points) for bare triangles left between the lining and a wall: 2/5 north wall right of the balcony-door niche (x 7.9, z 5.15-5.9), the niche side face x=7.9 and the niche back wall above the door head (axis x: poly = [y, z], axis y: poly = [x, z]). beamTunnel: the ridge steel beam (roofBeams[1]) leaves the rising ceiling of 2/8 near the north wall, so it gets ONE insulation block (wool + board, xRange = the recess in the north wall between the two pilasters, x 9.886-11.639, so the block sides line up with the pilaster faces) from the wall down to the flat ceiling level, ending where the lining face meets it. risingCeiling (owner 2026-11-17): in room 2/8 the flat ceiling piece under the main north slope (containing seed) follows the slope lining (15+15 cm wool already = 30 cm) up to the north wall, so the lining is one plane and the ceiling is as high as possible near the door. flattenBays: rooms where the bay under a gable roof is filled in, so the main slope lining runs on unbroken to the walls (simpler to build, loses a little space). Owner's planned attic ceiling (toggle I): flat plasterboard ceiling 2.80 above each room floor; on the slopes below it: 5 cm vent gap under the boarding, 15 cm wool between rafters, 15 cm wool under rafters, double plasterboard 2x12.5 mm; on the flat part 30 cm wool lies on the plasterboard.",
-  "atticFinish": { "flattenBays": ["2/4"], "chamferSteps": {"2/5": 0.389}, "ceilingHeight": 2.80, "wallFills": [], "beamTunnel": {"beam": 1, "yWall": 6.608, "xRange": [9.886, 11.639]}, "risingCeiling": {"2/8": {"plane": [0, -0.7813, 12.46463], "seed": [8.0, 7.0]}}, "woolBetween": 0.15, "woolUnder": 0.15, "board": 0.025, "woolFlat": 0.30 },
+  "atticFinish": { "flattenBays": ["2/4"], "chamferSteps": {"2/5": 0.389}, "ceilingHeight": 2.80, "ceilingAt": {"2/7": 6.14}, "interiorWallTop": 6.5, "wallFills": [], "beamTunnel": {"beam": 1, "yWall": 6.608, "xRange": [9.886, 11.639]}, "risingCeiling": {"2/8": {"plane": [0, -0.7813, 12.46463], "seed": [8.0, 7.0]}}, "woolBetween": 0.15, "woolUnder": 0.15, "board": 0.025, "woolFlat": 0.30 },
 
   "_lighting": "Lighting design (L = room, LL = floor). style per room label: ceiling (n surface-mounted opal drum lamps), downlights grid (spacing, inset from walls), battens (linear LED), extras: pendants (points), beamStrip (LED under a beam), stairLights, downlightsAt [[x,y]] (designed spot positions, replace the grid), style none (no automatic fixtures), floorLamps [[x,y]], lowLights [[x,y,dir]] (LED bricks in the wall 30 cm above the floor), wallStrip [x0,y0,x1,y1,z], wallLamps [[x,y,z,dir]] (sconce on the wall face, dir = outward normal in degrees, 0 = +y), cct (colour temperature K, default 3000), gain (brightness multiplier), strips [{from [x,y,z], to [x,y,z], layer task|accent, power, lightOff}], wallLamps 5th element = layer (task|accent), layers: ambient/task/accent/night (key K cycles scenes), cove (attic: LED line where flat ceiling meets slopes).",
   "lighting": {
@@ -177,7 +181,7 @@
       "2/5": {"style": "ceiling", "lampsAt": [[6.3, 2.5]], "tableLamps": [[4.4, 1.7, 4.09, 3800]], "wallLamps": [[8.3, 1.037, 4.82, 0], [6.05, -0.004, 6.2, 180]], "cove": true, "coveExclude": [[6.4, 2.9, 7.3, 3.5]]},
       "2/6": {"style": "none", "downlightsAt": [[9.5, 2.85], [10.7, 2.85], [11.9, 2.85], [13.1, 2.85]], "adjustableAt": [[10.0, 2.15], [11.2, 2.15], [12.4, 2.15]], "wallStrip": [10.2, 4.05, 11.6, 4.05, 5.45], "cct": 3500,
               "wallLamps": [[10.0, 4.05, 4.94, 180, "task"], [11.8, 4.05, 4.94, 180, "task"]], "lowLights": [[12.15, 4.05, 180]]},
-      "2/7": {"style": "none", "pendants": [[12.65, 5.45]], "pendantBottom": 2.1, "cct": 3500,
+      "2/7": {"style": "none", "downlightsAt": [[12.2, 4.8], [13.1, 4.8], [12.2, 6.1], [13.1, 6.1]], "cct": 3500,
               "strips": [{"from": [12.5, 6.69, 4.4], "to": [13.5, 6.69, 4.4], "layer": "task", "power": 2, "lightOff": [0, -0.3, -0.1]}]},
       "2/8": {"style": "none", "gain": 1.5,
               "downlightsAt": [[9.9, 10.3], [11.1, 10.3]],

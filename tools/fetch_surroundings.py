@@ -39,7 +39,7 @@ def main():
         if b not in buildings:
             buildings.append(b)
     data = {'_source': 'GUGiK ULDK (uldk.gugik.gov.pl), EPSG:2180', 'plotId': PLOT, 'plot': parcel(PLOT),
-            'parcels': [parcel(n) for n in PARCELS + WOODS], 'roads': [parcel(n) for n in ROADS],
+            'parcels': [parcel(n) for n in PARCELS + WOODS], 'parcelIds': PARCELS + WOODS, 'roads': [parcel(n) for n in ROADS],
             'woods': [parcel(n) for n in WOODS], 'buildings': buildings + TRACED}
     with open(os.path.join(ROOT, 'data', 'surroundings.json'), 'w') as f:
         json.dump(data, f, separators=(',', ':'))

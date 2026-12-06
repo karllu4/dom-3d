@@ -227,11 +227,11 @@ export function makeMaterials() {
   return {
     concrete: pbr('screed', 3.0, { roughness: 0.95 }),            // raw concrete screed (photo scan)
     slabConcrete: pbr('screed', 3.0, { emissive: 0x2a2a28, roughness: 0.95, side: THREE.DoubleSide }), // bare concrete slab soffit (terrace)
-    plaster: pbr('plaster', 1.0, { roughness: 0.95 }, 0.35),      // white interior plaster: scanned relief, re-graded white
-    ceiling: pbr('plaster', 1.0, { roughness: 0.95, side: THREE.DoubleSide }, 0.3),
+    plaster: paintedWhite(),                                      // interior walls: smooth putty + white paint
+    ceiling: paintedWhite(THREE.DoubleSide),
     facade: facadeMaterial(facade),
     makeFacade: (side: THREE.Side = THREE.FrontSide) => facadeMaterial(facade, side),
-    wallTop: pbr('plaster', 1.0, { roughness: 0.95 }, 0.35), // caps: door/window soffits and wall tops
+    wallTop: paintedWhite(), // caps: door/window soffits and wall tops
     grass: pbr('grass', 2.0, { roughness: 1 }),
     paving: pbr('paving', 1.8, { roughness: 0.9 }),
     sand: std({ map: sand, roughness: 1 }),
@@ -244,7 +244,7 @@ export function makeMaterials() {
     rafters: pbr('pine', 0.74, { roughness: 0.85, side: THREE.DoubleSide }), // pine roof boarding between the rafters (photo scan)
     timber: pbr('pine', [0.74, 0.74], { roughness: 0.8 }),
     wool: std({ map: wool, roughness: 1, side: THREE.DoubleSide }),
-    plasterboard: pbr('plaster', 1.2, { roughness: 0.92, color: 0xfbfaf6, side: THREE.DoubleSide }, 0.12),
+    plasterboard: paintedWhite(THREE.DoubleSide),
     tiles: std({ map: tiles, roughness: 0.82, side: THREE.DoubleSide }), // matt engobe
     /** Turmalin material for one roof face: `gauge` = course height (m), `u0`/`v0` anchor the grid at the verge and the eave. */
     tilesFor: (gauge: number, u0: number, v0: number) => {
@@ -269,6 +269,11 @@ export function makeMaterials() {
   };
 }
 export type Materials = ReturnType<typeof makeMaterials>;
+
+/** Smooth gypsum putty with matt white paint: no texture or relief. */
+export function paintedWhite(side: THREE.Side = THREE.FrontSide): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.9, side });
+}
 
 /**
  * Make a material discard fragments above the roof (used for attic walls, which are extruded tall and
