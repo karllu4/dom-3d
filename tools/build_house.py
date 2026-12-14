@@ -299,7 +299,7 @@ def surroundings(levels):
 def main():
     plans = cfg['plansDir']
     out = {'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
-           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'loftHatch': cfg.get('loftHatch'), 'loweredSlabs': cfg.get('loweredSlabs', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', [])}
+           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'loftHatch': cfg.get('loftHatch'), 'loweredSlabs': cfg.get('loweredSlabs', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', []), 'vents': cfg.get('vents', [])}
     os.makedirs(os.path.join(ROOT, 'public', 'plans'), exist_ok=True)
     st = cfg['stairs']
     ground_spaces = []   # (polygon, ceiling z) of ground-floor rooms, filled by the first level

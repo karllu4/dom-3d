@@ -459,7 +459,8 @@ async function main() {
       const n = e.code.slice(-1);
       const d = n === '0' ? tape.toFloor(hs.world) : n === '1' ? tape.toWall(hs.world) : tape.toNthWall(hs.world, +n);
       const what = n === '0' ? 'floor' : ['', 'nearest', 'second nearest', 'third nearest', 'fourth nearest'][+n] + ' wall';
-      toast(d === null ? `No ${what} found` : `To ${what}: ${(d * 100).toFixed(1)} cm`);
+      const lf = n === '0' ? tape.lastFloor : undefined;
+      toast(d === null ? `No ${what} found` : `To ${what}: ${(d * 100).toFixed(1)} cm` + (lf ? ` (floor +${lf.floor.toFixed(2)} m under x ${lf.x.toFixed(2)} y ${lf.y.toFixed(2)} z ${lf.z.toFixed(2)})` : ''));
     }
     if (tape.active && (e.code === 'KeyZ' || e.code === 'Backspace')) tape.undo();
     if (e.code === 'KeyX' && tape.count) { tape.clear(); toast('Measurements cleared'); }

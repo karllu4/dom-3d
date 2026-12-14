@@ -197,6 +197,18 @@
     {"type": "cassette", "level": "poddasze", "at": [5.7, 5.27], "panel": 0.95, "body": [0.84, 0.204], "model": "HEIKO CA100-A1 + PB-950HE4"}
   ],
 
+  "_vents": "Mechanical ventilation (Rzut poddasza - wentylacja.pdf, Danfoss Air Flex PE75, ceiling anemostats, plan metres, flow in m3/h): supply (nawiewny) in the bedrooms, exhaust (wywiewny) in the wet rooms / wardrobe, 2/8 has both. Positions read from the symbol centres of the sheet (same sheet offset as Rzut poddasza). The ground-floor ventilation sheet is not among the plans yet.",
+  "vents": [
+    {"level": "poddasze", "room": "2/4", "kind": "supply",  "flow": 45, "at": [1.01, 3.06]},
+    {"level": "poddasze", "room": "2/5", "kind": "supply",  "flow": 30, "at": [6.06, 0.89]},
+    {"level": "poddasze", "room": "2/2", "kind": "supply",  "flow": 30, "at": [5.47, 8.55]},
+    {"level": "poddasze", "room": "2/8", "kind": "supply",  "flow": 70, "at": [12.57, 7.91]},
+    {"level": "poddasze", "room": "2/3", "kind": "exhaust", "flow": 15, "at": [1.45, 7.16]},
+    {"level": "poddasze", "room": "2/8", "kind": "exhaust", "flow": 70, "at": [10.25, 10.05]},
+    {"level": "poddasze", "room": "2/6", "kind": "exhaust", "flow": 50, "at": [11.24, 2.65]},
+    {"level": "poddasze", "room": "2/7", "kind": "exhaust", "flow": 50, "at": [12.85, 5.09]}
+  ],
+
   "_furniture": "Interior design v1 (toggle F), ground floor living area after the architect's plan (Rzut parteru furniture). Plan metres; rot = facing direction in degrees (0 = +y, 90 = +x).",
   "furniture": [
     {"type": "counter", "rect": [0.44, 8.56, 3.55, 9.16], "h": 0.9, "sink": [1.25, 8.86]},
