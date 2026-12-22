@@ -50,7 +50,7 @@
     { "id": "02b", "level": "parter", "kind": "window", "rect": [0.0, 8.179, 0.442, 9.597], "sill": 0.88, "head": 2.515, "frame": "caramel", "panes": 1, "span": [8.179, 9.407], "catalog": "#2 1130x1605(+30), corner window" },
     { "id": "Dz1", "level": "parter", "kind": "entrance", "rect": [4.90, 9.157, 6.50, 9.597], "sill": 0.0, "head": 2.13, "frame": "caramel", "panes": 0, "catalog": "front door 90/200 + sidelight W1 52/213",
       "door": { "model": "Barański DB 107 (linia Retro), 3 raised panels, sidelight with X glazing bars", "color": "#2f4a68", "colorName": "RAL 5011",
-                "leaf": [4.94, 5.92], "hinge": "start", "swing": "out", "sidelight": [5.97, 6.45],
+                "leaf": [4.94, 5.92], "hinge": "start", "swing": "in", "sidelight": [5.97, 6.45],
                 "temporary": { "leaf": [4.94, 5.92], "hinge": "end", "swing": "out" } } },
     { "id": "Dz2", "level": "parter", "kind": "extdoor", "rect": [11.88, 0.601, 12.938, 1.037], "sill": 0.0, "head": 2.086, "frame": "caramel", "panes": 0, "catalog": "Wikęd BASIC 3.0 Tłoczone 26c, size 90 (opening 1056x2086), antracyt",
       "door": { "model": "Wikęd BASIC 3.0 Tłoczone 26c", "design": "grooves", "color": "#3b3e42", "colorName": "antracyt (roof colour)", "leaf": [11.95, 12.868], "hinge": "start", "swing": "out" } },
@@ -112,20 +112,24 @@
     "rafters": { "width": 0.08, "depth": 0.20, "spacing": 0.9, "offset": 0.05 },
     "_ties": "Collar ties (jętki) 2/4x16 on the sections, owner wants 20 cm high: two 4 cm boards, one each side of a rafter pair, underside at z. Main roof J1 +6.79 (A-A/B-B), west cross-gable J2 +6.59 (A-A); east cross-gable +6.55 assumed (1 m below its ridge, like J2).",
     "ties": { "board": 0.04, "depth": 0.20, "levels": [
-      { "name": "J1 main", "ridgeAxis": "y", "ridgeAt": 5.10, "ridgeZ": 8.48, "z": 6.79 },
-      { "name": "J2 west", "ridgeAxis": "x", "ridgeAt": 6.05, "ridgeZ": 7.59, "z": 6.59 },
-      { "name": "east",    "ridgeAxis": "x", "ridgeAt": 5.45, "ridgeZ": 7.55, "z": 6.55 } ] },
+      { "name": "J1 main", "ridgeAxis": "y", "ridgeAt": 5.10, "ridgeZ": 8.14, "z": 6.79 },
+      { "name": "J2 west", "ridgeAxis": "x", "ridgeAt": 6.05, "ridgeZ": 7.25, "z": 6.59 },
+      { "name": "east",    "ridgeAxis": "x", "ridgeAt": 5.45, "ridgeZ": 7.21, "z": 6.55 } ] },
     "parts": [
-      { "name": "main-south", "rect": [-0.6, -0.6, 3.71, 10.197], "wallClip": [-0.6, -0.6, 3.71, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.48 } },
-      { "name": "main-south-b", "rect": [3.71, -0.5, 3.96, 10.197], "wallClip": [3.71, -0.5, 3.96, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.48 } },
-      { "name": "main-north", "rect": [3.96, -0.5, 8.29, 10.197], "wallClip": [3.96, -0.5, 8.29, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.48 } },
-      { "name": "main-north-b", "rect": [8.29, -0.6, 14.6, 10.197], "wallClip": [8.29, -0.6, 14.6, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.48 } },
-      { "name": "west-gable", "rect": [3.11, -0.62, 8.89, 5.10], "wallRect": [3.71, -0.5, 8.29, 5.10], "ridge": { "axis": "x", "at": 6.05, "z": 7.59 } },
-      { "name": "east-gable", "rect": [3.2, 5.10, 7.59, 10.697], "wallRect": [3.8, 5.10, 6.99, 10.6], "wallClip": [3.8, 5.10, 7.05, 10.1], "ridge": { "axis": "x", "at": 5.45, "z": 7.55 } },
-      { "name": "garage-hip", "rect": [6.4, 5.10, 14.6, 13.6], "hip": { "eaveZ": 3.189, "edges": ["x0", "x1", "y1"] } }
+      { "name": "main-south", "rect": [-0.6, -0.6, 3.71, 10.10], "wallClip": [-0.6, -0.6, 3.71, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.14 } },
+      { "name": "main-south-b", "rect": [3.71, -0.5, 3.96, 10.10], "wallClip": [3.71, -0.5, 3.96, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.14 } },
+      { "name": "main-north", "rect": [3.96, -0.5, 8.29, 10.10], "wallClip": [3.96, -0.5, 8.29, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.14 } },
+      { "name": "main-north-b", "rect": [8.29, -0.6, 14.6, 10.10], "wallClip": [8.29, -0.6, 14.6, 10.1], "ridge": { "axis": "y", "at": 5.10, "z": 8.14 } },
+      { "name": "west-gable", "rect": [3.11, -0.62, 8.89, 5.10], "wallRect": [3.71, -0.5, 8.29, 5.10], "ridge": { "axis": "x", "at": 6.05, "z": 7.25 } },
+      { "name": "east-gable", "rect": [3.2, 5.10, 7.59, 10.697], "wallRect": [3.8, 5.10, 6.99, 10.6], "wallClip": [3.8, 5.10, 7.05, 10.1], "ridge": { "axis": "x", "at": 5.45, "z": 7.21 } },
+      { "name": "garage-hip", "rect": [6.4, 5.10, 14.6, 13.6], "hip": { "eaveZ": 2.91, "edges": ["x0", "x1", "y1"] } }
     ]
   },
 
+  "_loweredSlabs": "Przekroj B-B: between axes 4 and 5 the slab under the stair landing and 2/7 (floor +2.99) is the lowered one, soffit +2.57. 2.99 - 17 cm floor (layer B: 10 cm EPS + 5 cm screed + covering) - 24 cm slab = 2.58.",
+  "loweredSlabs": [ { "rect": [10.52, 4.17, 13.561, 6.367], "bottom": 2.57, "top": 2.93 } ],
+  "_loftHatch": "Loft ladder 60x120 cm in the finished attic ceiling of 2/7 (owner, 2026-12-05; Rzut poddasza draws the hatch in 2/1 in front of the 2/7 door). Long side from the window towards the corridor door; hinged at the corridor end, the ladder comes down towards the window and its foot stands at x = 12.05 + run. ceilZ = ceilingAt of 2/7. Deck = boards on the collar ties (J1 +6.79, 20 cm deep) that you climb onto; the hole is the hatch; clear of the chimney (y < 4.75).",
+  "loftHatch": { "rect": [12.05, 4.95, 13.25, 5.55], "hinge": "x0", "floorZ": 2.99, "ceilZ": 6.14, "run": 1.27, "boxHeight": 0.14, "label": "loft ladder 120x60", "deck": { "rect": [0.7, 4.8, 13.5, 5.6], "hole": [12.05, 4.95, 13.25, 5.55], "z": 7.01 } },
   "_roofItems": "Read from Rzut dachu. center = plan point; w = width along the eave, l = length up the slope. Holes are cut through the roof so they show inside the attic.",
   "roofItems": [
     { "id": "okno-dachowe-2/6-a", "kind": "window", "center": [10.41, 1.575], "w": 0.78, "l": 1.18 },
@@ -141,12 +145,12 @@
 
   "outside": { "groundZ": -0.32, "terraces": [
     { "name": "taras zadaszony", "rect": [-0.3, -1.6, 3.6, 1.6], "z": -0.02 },
-    { "name": "wejście: piasek (stan obecny, bez kostki)", "rect": [-1.0, 9.597, 16.0, 24.0], "z": -0.305, "material": "sand" },
+    { "name": "wejście: piasek (stan obecny, bez kostki)", "rect": [-1.0, 9.597, 16.0, 21.0], "z": -0.305, "material": "sand" },
     { "name": "wejście: kruszywo przed drzwiami", "rect": [4.405, 9.597, 6.695, 10.35], "z": -0.1, "material": "gravel" }
   ] },
 
   "_atticFinish": "wallFills: wool + plasterboard panels on a wall face (y = wall plane, n = +1 into the room towards +y, poly = [x, z] points) for bare triangles left between the lining and a wall: 2/5 north wall right of the balcony-door niche (x 7.9, z 5.15-5.9), the niche side face x=7.9 and the niche back wall above the door head (axis x: poly = [y, z], axis y: poly = [x, z]). beamTunnel: the ridge steel beam (roofBeams[1]) leaves the rising ceiling of 2/8 near the north wall, so it gets ONE insulation block (wool + board, xRange = the recess in the north wall between the two pilasters, x 9.886-11.639, so the block sides line up with the pilaster faces) from the wall down to the flat ceiling level, ending where the lining face meets it. risingCeiling (owner 2026-11-17): in room 2/8 the flat ceiling piece under the main north slope (containing seed) follows the slope lining (15+15 cm wool already = 30 cm) up to the north wall, so the lining is one plane and the ceiling is as high as possible near the door. flattenBays: rooms where the bay under a gable roof is filled in, so the main slope lining runs on unbroken to the walls (simpler to build, loses a little space). Owner's planned attic ceiling (toggle I): flat plasterboard ceiling 2.80 above each room floor; on the slopes below it: 5 cm vent gap under the boarding, 15 cm wool between rafters, 15 cm wool under rafters, double plasterboard 2x12.5 mm; on the flat part 30 cm wool lies on the plasterboard.",
-  "atticFinish": { "flattenBays": ["2/4"], "chamferSteps": {"2/5": 0.389}, "ceilingHeight": 2.80, "wallFills": [], "beamTunnel": {"beam": 1, "yWall": 6.608, "xRange": [9.886, 11.639]}, "risingCeiling": {"2/8": {"plane": [0, -0.7813, 12.46463], "seed": [8.0, 7.0]}}, "woolBetween": 0.15, "woolUnder": 0.15, "board": 0.025, "woolFlat": 0.30 },
+  "atticFinish": { "flattenBays": ["2/4"], "chamferSteps": {"2/5": 0.389}, "ceilingHeight": 2.80, "ceilingAt": {"2/7": 6.14}, "interiorWallTop": 6.5, "wallFills": [], "beamTunnel": {"beam": 1, "yWall": 6.608, "xRange": [9.886, 11.639]}, "risingCeiling": {"2/8": {"plane": [0, -0.7813, 12.46463], "seed": [8.0, 7.0]}}, "woolBetween": 0.15, "woolUnder": 0.15, "board": 0.025, "woolFlat": 0.30 },
 
   "_lighting": "Lighting design (L = room, LL = floor). style per room label: ceiling (n surface-mounted opal drum lamps), downlights grid (spacing, inset from walls), battens (linear LED), extras: pendants (points), beamStrip (LED under a beam), stairLights, downlightsAt [[x,y]] (designed spot positions, replace the grid), style none (no automatic fixtures), floorLamps [[x,y]], lowLights [[x,y,dir]] (LED bricks in the wall 30 cm above the floor), wallStrip [x0,y0,x1,y1,z], wallLamps [[x,y,z,dir]] (sconce on the wall face, dir = outward normal in degrees, 0 = +y), cct (colour temperature K, default 3000), gain (brightness multiplier), strips [{from [x,y,z], to [x,y,z], layer task|accent, power, lightOff}], wallLamps 5th element = layer (task|accent), layers: ambient/task/accent/night (key K cycles scenes), cove (attic: LED line where flat ceiling meets slopes).",
   "lighting": {
@@ -177,7 +181,7 @@
       "2/5": {"style": "ceiling", "lampsAt": [[6.3, 2.5]], "tableLamps": [[4.4, 1.7, 4.09, 3800]], "wallLamps": [[8.3, 1.037, 4.82, 0], [6.05, -0.004, 6.2, 180]], "cove": true, "coveExclude": [[6.4, 2.9, 7.3, 3.5]]},
       "2/6": {"style": "none", "downlightsAt": [[9.5, 2.85], [10.7, 2.85], [11.9, 2.85], [13.1, 2.85]], "adjustableAt": [[10.0, 2.15], [11.2, 2.15], [12.4, 2.15]], "wallStrip": [10.2, 4.05, 11.6, 4.05, 5.45], "cct": 3500,
               "wallLamps": [[10.0, 4.05, 4.94, 180, "task"], [11.8, 4.05, 4.94, 180, "task"]], "lowLights": [[12.15, 4.05, 180]]},
-      "2/7": {"style": "none", "pendants": [[12.65, 5.45]], "pendantBottom": 2.1, "cct": 3500,
+      "2/7": {"style": "none", "downlightsAt": [[12.2, 4.8], [13.1, 4.8], [12.2, 6.1], [13.1, 6.1]], "cct": 3500,
               "strips": [{"from": [12.5, 6.69, 4.4], "to": [13.5, 6.69, 4.4], "layer": "task", "power": 2, "lightOff": [0, -0.3, -0.1]}]},
       "2/8": {"style": "none", "gain": 1.5,
               "downlightsAt": [[9.9, 10.3], [11.1, 10.3]],
@@ -191,6 +195,18 @@
   "_hvac": "Ceiling cassette air conditioner HEIKO split 9.2 kW (indoor CA100-A1, panel PB-950HE4 950x950x50, body 840x840x204; outdoor JZ100-A1 not modelled), per swatt.pl. At the junction of the attic hall 2/1 between the doors of 2/2, 2/4 and 2/5.",
   "hvac": [
     {"type": "cassette", "level": "poddasze", "at": [5.7, 5.27], "panel": 0.95, "body": [0.84, 0.204], "model": "HEIKO CA100-A1 + PB-950HE4"}
+  ],
+
+  "_vents": "Mechanical ventilation (Rzut poddasza - wentylacja.pdf, Danfoss Air Flex PE75, ceiling anemostats, plan metres, flow in m3/h): supply (nawiewny) in the bedrooms, exhaust (wywiewny) in the wet rooms / wardrobe, 2/8 has both. Positions read from the symbol centres of the sheet (same sheet offset as Rzut poddasza). The ground-floor ventilation sheet is not among the plans yet.",
+  "vents": [
+    {"level": "poddasze", "room": "2/4", "kind": "supply",  "flow": 45, "at": [1.01, 3.06]},
+    {"level": "poddasze", "room": "2/5", "kind": "supply",  "flow": 30, "at": [6.06, 0.89]},
+    {"level": "poddasze", "room": "2/2", "kind": "supply",  "flow": 30, "at": [5.47, 8.55]},
+    {"level": "poddasze", "room": "2/8", "kind": "supply",  "flow": 70, "at": [12.57, 7.91]},
+    {"level": "poddasze", "room": "2/3", "kind": "exhaust", "flow": 15, "at": [1.45, 7.16]},
+    {"level": "poddasze", "room": "2/8", "kind": "exhaust", "flow": 70, "at": [10.25, 10.05]},
+    {"level": "poddasze", "room": "2/6", "kind": "exhaust", "flow": 50, "at": [11.24, 2.65]},
+    {"level": "poddasze", "room": "2/7", "kind": "exhaust", "flow": 50, "at": [12.85, 5.09]}
   ],
 
   "_furniture": "Interior design v1 (toggle F), ground floor living area after the architect's plan (Rzut parteru furniture). Plan metres; rot = facing direction in degrees (0 = +y, 90 = +x).",
@@ -262,8 +278,8 @@
     {"type": "wardrobe", "rect": [2.461, 6.016, 4.76, 6.608], "z": 3.34, "h": 2.8, "front": "y1", "builtin": true}
   ],
 
-  "_site": "Location from geoportal (owner link). Orientation fitted on the PZGiK orthophoto: the entrance/garage side (plan +y, 'down') faces bearing 115 deg (ESE); plan +x (right) faces 25 deg (NNE).",
-  "site": { "lat": 53.191005, "lon": 18.081286, "planDownBearingDeg": 115 },
+  "_site": "Location from geoportal (owner link). Orientation fitted on the PZGiK orthophoto: the entrance/garage side (plan +y, 'down') faces bearing 115 deg (ESE); plan +x (right) faces 25 deg (NNE). origin2180 / gridBearingDeg: position of plan (0,0) and grid azimuth of plan +y in EPSG:2180, fitted by laying the ground-floor walls on the slab in the 2024-10-18 high-resolution orthophoto; the roof in the 2025-07-02 orthophoto sits about 2.5-3 m off that fit (photo lean not corrected), so treat the position as +/- 3 m until checked against the site plan or a tape measurement; plot 86/32. Then moved 1.2 m from the photo fit so that every wall is at least 4.2 m from the boundary (owner: the 4 m minimum is kept on site; 0.2 m allowed for insulation).",
+  "site": { "lat": 53.191005, "lon": 18.081286, "planDownBearingDeg": 115, "origin2180": [438654.34, 592129.56], "gridBearingDeg": 115.7 },
 
   "spawn": { "x": 6.6, "y": 17.5, "yawDeg": 0 }
 }

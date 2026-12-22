@@ -15,6 +15,7 @@ import { Dog } from './dog';
 import { FACADE_STYLES, PAL_WALL, PAL_DOOR, PAL_GATE, applyFacadeUniforms, clinkerLayers, clinkerPair, CLINKER_DEFAULT, PAL_CLINKER } from './facade';
 import type { FacadeStyle, Layer, Swatch } from './facade';
 import { buildHouse } from './house';
+import { LoftLadder } from './loftLadder';
 import { Player } from './player';
 import { Minimap, roomAt, levelForFeet } from './hud';
 import { sunPosition, bearingToWorld } from './sun';
@@ -108,16 +109,18 @@ async function main() {
   scene.add(sky);
 
   const center = new THREE.Vector3(7, 3, 6.5);
+  // far enough that neighbour houses and trees between the sun and the plot are inside the shadow camera
+  const SUN_DIST = 100;
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
-  sun.position.copy(center).addScaledVector(sunDir, 30);
+  sun.position.copy(center).addScaledVector(sunDir, SUN_DIST);
   sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.set(isTouch ? 2048 : 4096, isTouch ? 2048 : 4096);
   const sc = sun.shadow.camera;
-  sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 5; sc.far = 70;
-  sun.shadow.bias = -0.0004;
+  sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 160;   // shadows are received on and around the plot
+  sun.shadow.bias = -0.00016;       // in depth-range units: about 2.5 cm
   sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = 6;            // soft penumbra: sunlight through a hazy, partly cloudy sky
+  sun.shadow.radius = 4;            // soft penumbra: sunlight through a hazy, partly cloudy sky
   sun.shadow.blurSamples = 16;
   scene.add(sun, sun.target);
   let sunBase = 1.7;
@@ -128,7 +131,7 @@ async function main() {
     sunElev = sp.elevation;
     sunDir.copy(bearingToWorld(sp.azimuth, Math.max(sp.elevation, -4), site.planDownBearingDeg));
     su.sunPosition.value.copy(sunDir);
-    sun.position.copy(center).addScaledVector(sunDir, 30);
+    sun.position.copy(center).addScaledVector(sunDir, SUN_DIST);
     const up = THREE.MathUtils.clamp(sp.elevation / 12, 0, 1);       // fade in after sunrise
     sunBase = 1.25 * up;               // softened (hazy Polish sky)
     sun.intensity = sunBase;
@@ -517,6 +520,13 @@ async function main() {
     overview: toggleOverview,
     finish: () => setFinish((finishMode + 1) % 3),
     furniture: () => { furniture.visible = !furniture.visible; for (const s of hs.world.solids) if (s.tag === 'furniture') s.off = !furniture.visible; $('t-furniture').classList.toggle('on', furniture.visible); },
+    clinker: () => { look.clinker = !look.clinker; applyLook(); },
+    site: () => {
+      const g = hs.root.getObjectByName('surroundings')!;
+      g.visible = !g.visible;
+      for (const s of hs.world.solids) if (s.tag === 'neighbour') s.off = !g.visible;
+      $('t-site').classList.toggle('on', g.visible);
+    },
   };
   $('t-measure').onclick = () => toggleTape();
   $('ov-roof').onclick = () => { setRoof(!state.roof); syncToggles(); };
@@ -525,7 +535,7 @@ async function main() {
   for (const k of Object.keys(actions)) $(`t-${k}`).onclick = () => { actions[k](); syncToggles(); };
   let navMode = false;
   addEventListener('keydown', (e) => {
-    const map: Record<string, string> = { KeyP: 'plan', KeyR: 'roof', KeyU: 'upper', KeyO: 'overview', KeyI: 'finish', KeyF: 'furniture' };
+    const map: Record<string, string> = { KeyP: 'plan', KeyR: 'roof', KeyU: 'upper', KeyO: 'overview', KeyI: 'finish', KeyF: 'furniture', KeyH: 'site' };
     const a = map[e.code];
     if (navMode && e.code === 'KeyF') { /* flight, handled below */ } else if (a) { actions[a](); syncToggles(); }
     if (e.code === 'KeyM') $('minimap').classList.toggle('hidden');
@@ -559,7 +569,8 @@ async function main() {
       const n = e.code.slice(-1);
       const d = n === '0' ? tape.toFloor(hs.world) : n === '1' ? tape.toWall(hs.world) : tape.toNthWall(hs.world, +n);
       const what = n === '0' ? 'floor' : ['', 'nearest', 'second nearest', 'third nearest', 'fourth nearest'][+n] + ' wall';
-      toast(d === null ? `No ${what} found` : `To ${what}: ${(d * 100).toFixed(1)} cm`);
+      const lf = n === '0' ? tape.lastFloor : undefined;
+      toast(d === null ? `No ${what} found` : `To ${what}: ${(d * 100).toFixed(1)} cm` + (lf ? ` (floor +${lf.floor.toFixed(2)} m under x ${lf.x.toFixed(2)} y ${lf.y.toFixed(2)} z ${lf.z.toFixed(2)})` : ''));
     }
     if (tape.active && (e.code === 'KeyZ' || e.code === 'Backspace')) tape.undo();
     if (e.code === 'KeyX' && tape.count) { tape.clear(); toast('Measurements cleared'); }
@@ -663,7 +674,7 @@ async function main() {
     eb.onclick = () => { const t = entranceDoors.find((d) => d.variant === 'temporary')!.active; for (const d of entranceDoors) d.setActive?.(d.variant === 'temporary' ? !t : !!t); syncDoor(); };
     colBox.appendChild(eb); syncDoor();
   }
-  colourRows.clinker = { sync: () => { clk.classList.toggle('on', look.clinker); clk.textContent = `Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design): ${look.clinker ? 'on' : 'off'}`; } };
+  colourRows.clinker = { sync: () => { $('t-clinker').classList.toggle('on', look.clinker); clk.classList.toggle('on', look.clinker); clk.textContent = `Clinker slips Cerrad Piatto Sand 30×7.4 (entrance + under kitchen window, optional on any design): ${look.clinker ? 'on' : 'off'}`; } };
   // clinker colour: the Cerrad Piatto tones plus any colour (the entrance recess and under the kitchen window)
   {
     const row = document.createElement('div'); row.className = 'crow';
@@ -707,6 +718,8 @@ async function main() {
     composer.setSize(innerWidth, innerHeight);
   });
 
+  const ladders = hs.doors.filter((d): d is LoftLadder => d instanceof LoftLadder);
+  player.ladders = ladders;
   const nearestDoor = () => {
     let best = null as (typeof hs.doors)[number] | null, bd = 3.0;
     for (const d of hs.doors) {
@@ -792,9 +805,11 @@ async function main() {
       if (level.id !== lastLevel) { lastLevel = level.id; setPlan(state.plan); }
       const near = nearestDoor();
       const hint = $('hint');
-      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} door · ${near.label}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
-      hint.classList.toggle('hidden', !near);
-      minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg, [
+      hint.textContent = near ? `${isTouch ? 'Door button' : 'E'} — ${near.open ? 'close' : 'open'} ${near.noun ?? 'door'}${near.noun ? '' : ` · ${near.label}`}${near === hs.garage ? '  ·  G — next design' : ''}` : '';
+      const climbing = ladders.map((l) => l.hint(player)).find(Boolean);
+      if (climbing) hint.textContent = climbing;
+      hint.classList.toggle('hidden', !near && !climbing);
+      minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg, house.surroundings?.plot, [
         ...zombies.filter((z) => z.risen).map((z) => ({ x: z.group.position.x, y: z.group.position.z, color: z.isBoss ? '#c04bff' : '#5fd35f' })),
         ...skeletons.filter((k) => k.risen).map((k) => ({ x: k.group.position.x, y: k.group.position.z, color: '#f2f2ea' })),
         { x: dog.group.position.x, y: dog.group.position.z, color: '#c9803c' },

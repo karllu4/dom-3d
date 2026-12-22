@@ -563,6 +563,24 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
     }
     if (attic) for (const m of parts) movers.push({ obj: m, x, y, off: m.position.y - ceil });
   }
+  // ventilation anemostats (round ceiling diffusers, DN100): a flat collar ring flush with the finished ceiling and a slightly lowered
+  // centre disc (adjustable cone); supply ones have two extra grooves. They follow the ceiling like the lamps (flush on slopes too).
+  const ventRing = new THREE.CylinderGeometry(0.095, 0.095, 0.012, 32);
+  const ventDisc = new THREE.CylinderGeometry(0.068, 0.068, 0.014, 32);
+  const ventGroove = new THREE.TorusGeometry(0.05, 0.003, 6, 32).rotateX(Math.PI / 2);
+  const ventDark = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.8 });
+  for (const v of h.vents ?? []) {
+    const grp = new THREE.Group();
+    const part = (geo: THREE.BufferGeometry, m: THREE.Material, y: number) => { const mesh = new THREE.Mesh(geo, m); mesh.position.y = y; grp.add(mesh); };
+    part(ventRing, white, -0.006);
+    part(new THREE.CylinderGeometry(0.078, 0.078, 0.004, 32), ventDark, -0.013);                // gap between collar and centre disc
+    part(ventDisc, white, -0.022);
+    if (v.kind === 'supply') { part(ventGroove, grilleMat, -0.0295); part(ventGroove.clone().scale(0.55, 1, 0.55), grilleMat, -0.0295); }
+    grp.position.set(v.at[0], 0, v.at[1]);
+    levels[v.level].add(grp);
+    if (v.level !== 'parter') movers.push({ obj: grp, x: v.at[0], y: v.at[1], off: 0, tilt: true });
+    else grp.position.y = 2.93;
+  }
   // the real lights (constant count, parked at intensity 0 until updateLightPool assigns them)
   const root = levels.parter.parent ?? levels.parter;
   poolPoints = Array.from({ length: POOL_POINT }, () => { const l = new THREE.PointLight(WARM, 0, 0, 2); root.add(l); return l; });

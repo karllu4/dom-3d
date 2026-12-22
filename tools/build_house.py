@@ -263,11 +263,43 @@ def build_roof(rc):
             'rafter': rf, 'rafters': rafters, 'hips': hips, 'steps': steps, 'ties': ties, 'tie': {k_: v_ for k_, v_ in (tc or {}).items() if k_ != 'levels'}}
 
 
+# ---------------------------------------------------------------- surroundings
+def surroundings(levels):
+    """Cadastral plot + simplified neighbourhood (data/surroundings.json, EPSG:2180) in plan coordinates."""
+    d = json.load(open(os.path.join(ROOT, 'data', 'surroundings.json')))
+    e0, n0 = cfg['site']['origin2180']                 # plan (0, 0) on the national grid
+    b = math.radians(cfg['site']['gridBearingDeg'])    # grid azimuth of plan +y ('down')
+    def plan(p):
+        de, dn = p[0] - e0, p[1] - n0
+        return [round(-de * math.cos(b) + dn * math.sin(b), 2), round(de * math.sin(b) + dn * math.cos(b), 2)]
+    def rings(key):
+        return [[plan(p) for p in r] for r in d[key]]
+    plot = Polygon([plan(p) for p in d['plot']])
+    # details read from the site photos (data/neighbourhood.json)
+    h = json.load(open(os.path.join(ROOT, 'data', 'neighbourhood.json')))
+    by_id = {**dict(zip(d['parcelIds'], d['parcels'])), d['plotId']: d['plot']}
+    lines = lambda key: [[plan(p) for p in l] for l in h[key]]
+    details = {
+        'houses': [{**o, 'at': plan(o['at'])} for o in h['houses']],
+        'areas': {k: [[plan(p) for p in by_id[i]] for i in h[k]] for k in ('goldenrod', 'mixed', 'grass', 'lawns')},
+        'hedges': lines('hedges'), 'chainlink': lines('chainlink'), 'streetFences': lines('streetFences'),
+        'sheds': [{**o, 'from': plan(o['from']), 'to': plan(o['to'])} for o in h['sheds']],
+        'cars': [{**o, 'from': plan(o['from']), 'to': plan(o['to'])} for o in h['cars']],
+        'mounds': [{**o, 'at': plan(o['at'])} for o in h['mounds']],
+    }
+    print(f"[site] plot {d['plotId']}: {plot.area:.0f} m2, perimeter {plot.length:.1f} m")
+    walls = unary_union([Polygon(w['outer']) for lv in levels for w in lv['walls']])
+    gap = walls.distance(plot.exterior)
+    print(f"[site] closest wall to the plot boundary: {gap:.2f} m" + ('  WARNING: under 4 m' if gap < 4 else ''))
+    return {'plotId': d['plotId'], 'plot': [plan(p) for p in d['plot']], 'parcels': rings('parcels'),
+            'roads': rings('roads'), 'woods': rings('woods'), 'buildings': rings('buildings'), 'details': details}
+
+
 # ---------------------------------------------------------------- main
 def main():
     plans = cfg['plansDir']
     out = {'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
-           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', [])}
+           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'loftHatch': cfg.get('loftHatch'), 'loweredSlabs': cfg.get('loweredSlabs', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', []), 'vents': cfg.get('vents', [])}
     os.makedirs(os.path.join(ROOT, 'public', 'plans'), exist_ok=True)
     st = cfg['stairs']
     ground_spaces = []   # (polygon, ceiling z) of ground-floor rooms, filled by the first level
@@ -314,15 +346,24 @@ def main():
                 # Attic walls: over a ground-floor room the wall starts just above that room's ceiling
                 # (so it never shows below it); over ground walls / outside it goes down to the slab edge.
                 covered = Polygon()
+                # interior partitions end just above the finished ceiling (+ wool on it): above it the attic is one open space
+                # under the roof (sections A-A / B-B); only the outer walls and the gables rise to the roof
+                hull = Polygon(max(parts(unary_union([wall_union, op_union]).buffer(0.002, join_style=2).buffer(-0.002, join_style=2)), key=lambda q: q.area).exterior)
+                inner = hull.buffer(-0.46, join_style=2)
+                top_in = cfg['atticFinish'].get('interiorWallTop', 6.5)
+                print('[walls] interior region', round(inner.area,1), 'm2 of', round(hull.area,1))
+                def add_wall(zlo, pp):
+                    for q in parts(pp.intersection(inner)):
+                        if q.area > 0.002 and top_in > zlo + 0.01: wall_items.append({'z0': zlo, 'z1': min(z1, top_in), **poly_json(q)})
+                    for q in parts(pp.difference(inner)):
+                        if q.area > 0.002: wall_items.append({'z0': zlo, 'z1': z1, **poly_json(q)})
                 for sp, cz in ground_spaces:
                     part = w.intersection(sp)
                     covered = covered.union(sp)
                     for pp in parts(part):
-                        if pp.area > 0.002:
-                            wall_items.append({'z0': round(cz + 0.01, 3), 'z1': z1, **poly_json(pp)})
+                        if pp.area > 0.002: add_wall(round(cz + 0.01, 3), pp)
                 for pp in parts(w.difference(covered)):
-                    if pp.area > 0.002:
-                        wall_items.append({'z0': z0, 'z1': z1, **poly_json(pp)})
+                    if pp.area > 0.002: add_wall(z0, pp)
 
         # rooms = holes of (walls + openings) ; footprint = its outer shell
         solid = unary_union([wall_union, op_union]).buffer(0.002, join_style=2).buffer(-0.002, join_style=2)
@@ -412,7 +453,7 @@ def main():
                            if inner.contains(Point((t['p'][0] + t['p'][2]) / 2, (t['p'][1] + t['p'][3]) / 2))]
     print(f"[roof] {len(out['roof']['ties'])} collar ties inside the attic")
     # close roof slots only above the inside of the house (bay side walls); outside the walls they stay open
-    shell = Polygon(fp['outer']).buffer(-0.03, join_style=2)  # strictly inside the outer walls
+    shell = Polygon(fp['outer']).buffer(-0.003, join_style=2)  # strictly inside the outer walls
     kept = []
     for st in out['roof']['steps']:
         x0, y0, x1, y1 = st['p']
@@ -426,6 +467,31 @@ def main():
             kept.append({'p': [round(a0, 3), round(b0, 3), round(a1, 3), round(b1, 3)],
                          'lo': [round(lerp(st['lo'], t0), 3), round(lerp(st['lo'], t1), 3)],
                          'hi': [round(lerp(st['hi'], t0), 3), round(lerp(st['hi'], t1), 3)]})
+    # the fillers stop at the wall faces, not 3 cm short of them (that left a slit at the corner): the filler along y = 10.10 runs
+    # out to the pier filler (x 6.99) and to the garage's east face (x 14.0); the filler along x = 6.99 starts on the pier plane y = 10.10
+    for st in kept:
+        x0, y0, x1, y1 = st['p']
+        if abs(y0 - 10.1) < 0.01 and abs(y1 - 10.1) < 0.01:
+            for xt in (6.99, 14.0):
+                for end in (0, 1):
+                    xc = (x0, x1)[end]
+                    if abs(xc - xt) < 0.06 and abs(xc - xt) > 1e-6:
+                        xo = (x1, x0)[end]
+                        t = (xt - xo) / (xc - xo)
+                        for k in ('lo', 'hi'):
+                            vo = st[k][1 - end]; vc = st[k][end]
+                            st[k][end] = round(vo + (vc - vo) * t, 3)
+                        st['p'][2 * end] = xt
+    for st in kept:
+        x0, y0, x1, y1 = st['p']
+        if abs(x0 - 6.99) < 0.01 and abs(x1 - 6.99) < 0.01 and abs(y0 - 10.1) < 0.02 and y0 != 10.1:
+            t = (10.1 - y1) / (y0 - y1)
+            for k in ('lo', 'hi'): st[k][0] = round(st[k][1] + (st[k][0] - st[k][1]) * t, 3)
+            st['p'][1] = 10.1
+    # the main roof ends at y = 10.10 with its own end face/fascia: keep the filler panels 6 mm behind that plane (no coplanar flicker)
+    for st in kept:
+        for i in (1, 3):
+            if abs(st['p'][i] - 10.1) < 1e-6: st['p'][i] = 10.094
     out['roof']['steps'] = kept
     print(f"[roof] {len(kept)} slot fillers kept inside the walls")
     # flashing only on true roof edges: drop parts of a face edge that touch another face edge which is at the
@@ -489,6 +555,7 @@ def main():
         for rm in out['levels'][1]['rooms']:
             room = Polygon(rm['outer'], rm['holes']).buffer(0)
             ceil = round(rm['floorZ'] + af['ceilingHeight'], 3)
+            ceil = next((z for i, z in af.get('ceilingAt', {}).items() if i in rm['ids']), ceil)   # lower floor under the common ceiling
             slopes, flats = [], []
             ov = next((overrides[i] for i in rm['ids'] if i in overrides), None)
             pieces = []
@@ -701,13 +768,15 @@ def main():
                         t = min(max(t, half + 0.05), el - half - 0.05)
                         cx_, cy_ = a_[0] + ux * t + nx_ * 0.012, a_[1] + uy * t + ny_ * 0.012
                         rc = {**rc, 'wallStrip': [round(cx_ - ux * half, 3), round(cy_ - uy * half, 3), round(cx_ + ux * half, 3), round(cy_ + uy * half, 3), zs]}
-                    labels_out.append({'id': lab['id'], 'level': L['id'], 'floorZ': rm['floorZ'], 'ceilZ': rm['ceilZ'],
+                    labels_out.append({'id': lab['id'], 'level': L['id'], 'floorZ': rm['floorZ'], 'ceilZ': next((sl['bottom'] for sl in cfg.get('loweredSlabs', []) if rm['ceilZ'] is not None and L['id'] == 'parter'
+                                                   and Polygon(rm['outer']).intersection(box(*sl['rect'])).area > 0.5 * Polygon(rm['outer']).area), rm['ceilZ']),
                                        'area': lab['area'], 'center': [round(region.centroid.x, 3), round(region.centroid.y, 3)],
                                        **rc_out, 'cove': cove,
                                        **{k_: rc[k_] for k_ in ('surfaceSpots', 'pendants', 'pendantDrop', 'pendantBottom', 'pendantTopZ', 'tableLamps', 'wallLamps', 'floorLamps', 'lowLights', 'linearPendant', 'beamStrip', 'stairLights', 'wallStrip', 'strips', 'cct', 'gain', 'spotCluster', 'lampRadius', 'glassBar', 'glassPendants', 'clusterPendants', 'tubeSpotsAt', 'adjustableAt', 'pendantStyle', 'pendantRadius', 'pendantPower', 'barLamps') if k_ in rc}})
         out['lighting'] = labels_out
         print(f"[light] {sum(len(l.get('lamps', [])) for l in labels_out)} ceiling lamps, {sum(len(l.get('downlights', [])) for l in labels_out)} downlights, {sum(len(l.get('battens', [])) for l in labels_out)} battens, {sum(len(l['cove']) for l in labels_out)} cove lines")
     print(f"[roof] {len(out['roof']['faces'])} faces")
+    out['surroundings'] = surroundings(out['levels'])
     json.dump(out, open(os.path.join(ROOT, 'public', 'house.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print('wrote public/house.json')
 

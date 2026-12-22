@@ -169,17 +169,24 @@ export class TapeMeasure {
   }
 
   /** Shortest distance from the selected point to the floor below it (straight down to the floor surface, not to furniture). Metres or null. */
+  lastFloor?: { x: number; y: number; z: number; floor: number };
   toFloor(world: World): number | null {
     const p = this.selected();
     if (!this.active || !p) return null;
-    // a point on a wall face sits on the edge of the room-floor polygons: also look a few cm to the sides; bare ground only as a last resort
+    // a point on a wall face / reveal / slope lining sits on the edge of (or just outside) the room-floor polygons, and the
+    // ground-floor room below can cover it while the attic floor does not: take the HIGHEST floor below the point found
+    // within ~0.6 m, not the first one (that would be the ground floor, dropping the line through the attic floor)
     let fz: number | null = null;
-    for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
-      fz = world.floorBelow(p.x + ox, p.z + oz, p.y);
-      if (fz !== null) break;
-    }
+    const probe = (ox: number, oz: number) => {
+      const f = world.floorBelow(p.x + ox, p.z + oz, p.y);
+      if (f !== null && (fz === null || f > fz)) fz = f;
+    };
+    for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) probe(ox, oz);
+    for (const r of [0.45, 0.6]) for (let i = 0; i < 8; i++) probe(r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4));
+    if (fz === null) for (const r of [0.8, 1.0]) for (let i = 0; i < 8 && fz === null; i++) probe(r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4));
     fz ??= world.floorBelow(p.x, p.z, p.y, true);
     if (fz === null) return null;
+    this.lastFloor = { x: p.x, y: p.z, z: p.y, floor: fz };
     return this.commit(p.clone(), new THREE.Vector3(p.x, fz, p.z));
   }
 
