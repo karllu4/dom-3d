@@ -15,18 +15,20 @@ export class Player {
   feet = 0;
   private vz = 0;
   private eyeSmooth = 0;
+  private vel = new THREE.Vector2();            // plan velocity: eased, so starts and stops are not abrupt
   private keys = new Set<string>();
   crouch = false;
   /** flight (Minecraft style: Space up, C down, no gravity) and ghost mode (flight that also passes through every obstacle) */
   fly = false;
   ghost = false;
+  flySpeed = 9;
   ladders: LoftLadder[] = [];
   /** eye height override while on a ladder */
   eye: number | null = null;
   /** on-screen joystick (phones): x right, y down, -1..1; `active` = walking without pointer lock */
   touch = { x: 0, y: 0, active: false };
 
-  constructor(public camera: THREE.PerspectiveCamera, dom: HTMLElement, private world: World) {
+  constructor(public camera: THREE.PerspectiveCamera, dom: HTMLElement, public world: World) {
     this.controls = new PointerLockControls(camera, dom);
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
@@ -36,7 +38,7 @@ export class Player {
     addEventListener('blur', () => this.keys.clear());
   }
 
-  setFly(on: boolean) { this.fly = on; if (!on) this.ghost = false; this.vz = 0; }
+  setFly(on: boolean) { this.fly = on; if (!on) this.ghost = false; this.vz = 0; this.vel.set(0, 0); }
   setGhost(on: boolean) { this.ghost = on; if (on) this.fly = true; }
 
   toggleCrouch() {
@@ -58,6 +60,7 @@ export class Player {
   teleport(x: number, y: number, feet: number, yawDeg?: number) {
     for (const l of this.ladders) l.abort(this);
     this.pos = { x, y };
+    this.vel.set(0, 0);
     const g = this.world.groundAt(x, y, feet + 0.1);
     this.feet = Number.isFinite(g) ? g : feet;
     this.vz = 0;
@@ -67,7 +70,7 @@ export class Player {
   }
 
   update(dt: number) {
-    dt = Math.min(dt, 0.05);
+    dt = Math.min(dt, 0.1);       // slow frames still cover the right distance (the sub-steps below prevent tunnelling)
     const k = this.keys;
     let f = 0, s = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
@@ -87,7 +90,7 @@ export class Player {
       let v = 0;
       if (k.has('Space')) v += 1;
       if (k.has('ShiftLeft')) v -= 1;                                 // left Shift = down
-      if (v) { this.feet += v * 6 * dt; this.vz = 0; }
+      if (v) { this.feet += v * this.flySpeed * (2 / 3) * dt; this.vz = 0; }
     }
     const view = new THREE.Vector3();
     this.camera.getWorldDirection(view).setY(0).normalize();
@@ -97,6 +100,7 @@ export class Player {
       this.syncCamera(dt);
       return;
     }
+    const want = new THREE.Vector2();
     if ((this.controls.isLocked || this.touch.active) && (f || s)) {
       const dir = new THREE.Vector3();
       this.camera.getWorldDirection(dir);
@@ -105,18 +109,24 @@ export class Player {
       const right = new THREE.Vector3(-dir.z, 0, dir.x);
       const mv = dir.multiplyScalar(f).add(right.multiplyScalar(s));
       if (mv.lengthSq() > 0) mv.normalize();
-      const speed = (this.fly ? 9 : fast || runStick ? RUN : WALK) * (this.crouch && !this.fly ? 0.5 : 1) * analog;
+      const speed = (this.fly ? this.flySpeed : fast || runStick ? RUN : WALK) * (this.crouch && !this.fly ? 0.5 : 1) * analog;
+      want.set(mv.x * speed, mv.z * speed);
+    }
+    this.vel.lerp(want, 1 - Math.exp(-dt * (want.lengthSq() ? 14 : 18)));
+    if (!want.lengthSq() && this.vel.lengthSq() < 0.01) this.vel.set(0, 0);
+    if (this.vel.lengthSq()) {
       // sub-steps so we never tunnel through 12 cm partitions
-      const total = speed * dt;
+      const total = this.vel.length() * dt;
       const steps = Math.max(1, Math.ceil(total / 0.04));
-      for (let i = 0; i < steps; i++) this.step((mv.x * total) / steps, (mv.z * total) / steps);
+      const mx = (this.vel.x * dt) / steps, my = (this.vel.y * dt) / steps;
+      for (let i = 0; i < steps; i++) this.step(mx, my);
     }
 
     // vertical: snap up small steps, fall otherwise
     const ground = this.world.groundAt(this.pos.x, this.pos.y, this.feet);
     if (this.fly) {
       if (!this.ghost && ground > this.feet) this.feet = ground;     // flying never takes you into the floor, ghosts go anywhere
-    } else if (ground >= this.feet - 0.001) {
+    } else if (ground >= this.feet - 0.001 || (this.vz === 0 && this.feet - ground <= 0.32)) {   // stairs go down as smoothly as up
       this.feet = ground;
       this.vz = 0;
     } else {
@@ -147,8 +157,8 @@ export class Player {
 
   private syncCamera(dt = 1) {
     const target = this.feet + (this.eye ?? (this.crouch && !this.fly ? EYE_CROUCH : EYE));
-    // smooth only upward steps (stairs); falling follows directly
-    this.eyeSmooth = target > this.eyeSmooth ? this.eyeSmooth + (target - this.eyeSmooth) * Math.min(1, dt * 14) : target;
+    // ease over steps and crouching; long drops and jumps in position follow directly
+    this.eyeSmooth = Math.abs(target - this.eyeSmooth) < 0.8 ? this.eyeSmooth + (target - this.eyeSmooth) * (1 - Math.exp(-dt * 15)) : target;
     this.camera.position.set(this.pos.x, this.eyeSmooth, this.pos.y);
   }
 

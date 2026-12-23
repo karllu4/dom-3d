@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { FacadeFeatureJ, HouseJ, NeighbourhoodJ, Pt } from './types';
-import { flatGeometry, pointInRing, prismGeometry, signedArea } from './geometry';
+import { flatGeometry, pointInRing, signedArea } from './geometry';
 import { World, solidFromPoly } from './physics';
+import { buildHome, frontEdge, type Home } from './interiors';
 import { plants, rnd, scatter, type Spot } from './vegetation';
 
 /**
@@ -48,10 +49,12 @@ export function buildSurroundings(h: HouseJ, world: World): THREE.Group {
   // ---------- neighbour houses
   const wall = matte(0xe4e2dc), roof = matte(0x44474c);
   roof.side = THREE.DoubleSide;
-  for (const ring of s.buildings) {
+  const homes: Home[] = [];
+  s.buildings.forEach((ring, i) => {
     const spec = d.houses.find((o) => pointInRing(o.at[0], o.at[1], ring));
-    house(g, ring, gz, spec, wall, roof, world);
-  }
+    homes.push(house(g, ring, gz, spec, wall, roof, world, i + 1, s.buildings.filter((o) => o !== ring)));
+  });
+  g.userData.homes = homes;
 
   // ---------- fences: the plot's wire fence on wooden posts, chain-link, street fences with pillars
   const post = matte(0x7d6e5a), steel = matte(0x8b8f93), slat = matte(0x3d4248), pillar = matte(0xbdbab2);
@@ -137,7 +140,7 @@ function vegetation(g: THREE.Group, woods: Pt[][], d: NeighbourhoodJ, plot: Pt[]
   const trees: Record<'pine' | 'birch' | 'oak', Spot[]> = { pine: [], birch: [], oak: [] };
   for (const ring of woods) {
     if (Math.abs(signedArea(ring)) < 1) continue;
-    for (const [x, y] of scatter(ring, 2.9, 11)) {
+    for (const [x, y] of scatter(ring, 2.9, 11, (x, y) => !blocked.some((r) => pointInRing(x, y, r)))) {
       const k = rnd(x, y, 5), t = rnd(x, y, 6);
       if (k < 0.62) { const ht = 3.8 + t * 3.2; trees.pine.push({ x, y, h: ht, w: ht * 0.68 }); }
       else if (k < 0.85) { const ht = 7.5 + t * 3; trees.birch.push({ x, y, h: ht, w: ht * 0.45 }); }
@@ -154,7 +157,8 @@ function vegetation(g: THREE.Group, woods: Pt[][], d: NeighbourhoodJ, plot: Pt[]
 
   const free = (x: number, y: number) =>
     !blocked.some((r) => pointInRing(x, y, r)) && !(x > -1.8 && x < 15.8 && y > -3 && y < 15) &&   // our house and terrace
-    !(x > -1 && x < 16 && y > 9 && y < 21);                                                      // sand in front of the garage
+    !(x > -1 && x < 16 && y > 9 && y < 21) &&                                                    // sand in front of the garage
+    !(x > -6.2 && x < -0.4 && y > 16 && y < 22.3);                                              // the tower
   const gold: Spot[] = [], grass: Spot[] = [];
   const grow = (list: Spot[], pts: Pt[], h0: number, h1: number, w: number) => {
     for (const [x, y] of pts) { const ht = h0 + rnd(x, y, 7) * (h1 - h0); list.push({ x, y, h: ht, w: w * (0.8 + rnd(x, y, 8) * 0.5) }); }
@@ -208,7 +212,7 @@ function roofRects(ring: Pt[]) {
 }
 
 function house(g: THREE.Group, ring: Pt[], gz: number, spec: NeighbourhoodJ['houses'][number] | undefined,
-  wall: THREE.Material, roof: THREE.Material, world: World) {
+  wall: THREE.Material, roof: THREE.Material, world: World, id: number, others: Pt[][]): Home {
   const eaveH = spec?.eave ?? 3.1, slope = Math.tan(((spec?.pitch ?? 30) * Math.PI) / 180);
   const gable = spec?.roof === 'gable';
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[]) => {
@@ -217,7 +221,7 @@ function house(g: THREE.Group, ring: Pt[], gz: number, spec: NeighbourhoodJ['hou
     g.add(m);
     return m;
   };
-  add(prismGeometry({ outer: ring, holes: [] }, gz, gz + eaveH), [wall, wall, wall]);
+  const { home, skip } = buildHome(g, world, ring, gz, eaveH, spec, wall, id, others);
   const { u, v, rects } = roofRects(ring);
   let top = gz + eaveH;
   rects.forEach(([u0, v0, u1, v1], n) => {
@@ -243,22 +247,17 @@ function house(g: THREE.Group, ring: Pt[], gz: number, spec: NeighbourhoodJ['hou
       add(tri, m);
     }
   });
-  world.solids.push(solidFromPoly(ring, gz, top, 'neighbour'));
-  if (spec) facade(g, ring, gz, spec, rects, u, v, eaveH, slope);
+  world.solids.push(solidFromPoly(ring, gz + eaveH, top, 'neighbour'));
+  if (spec) facade(g, ring, gz, spec, rects, u, v, eaveH, slope, skip);
+  return home;
 }
 
 /** Doors, windows, covered terrace and house number on the wall facing our house, plus roof windows above it. */
 function facade(g: THREE.Group, ring: Pt[], gz: number, spec: NeighbourhoodJ['houses'][number],
-  rects: [number, number, number, number][], u: Pt, v: Pt, eaveH: number, slope: number) {
-  const ccw = signedArea(ring) > 0;
-  const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
-  const tl = Math.hypot(7 - cx, 7 - cy), to: Pt = [(7 - cx) / tl, (7 - cy) / tl];       // towards our house (plan 7, 7)
-  const edges = ring.map((a, i) => {
-    const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = ccw ? 1 : -1;
-    const n: Pt = [(k * (b[1] - a[1])) / l, (-k * (b[0] - a[0])) / l];
-    return { a, b, l, n, score: Math.max(0, n[0] * to[0] + n[1] * to[1]) * l };
-  });
-  const front = edges.reduce((best, e) => (e.score > best.score ? e : best));
+  rects: [number, number, number, number][], u: Pt, v: Pt, eaveH: number, slope: number, skip?: FacadeFeatureJ) {
+  const tl0 = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length] as Pt, [0, 0] as Pt);
+  const tl = Math.hypot(7 - tl0[0], 7 - tl0[1]), to: Pt = [(7 - tl0[0]) / tl, (7 - tl0[1]) / tl];       // towards our house (plan 7, 7)
+  const front = frontEdge(ring);
   const { n } = front;
   const right: Pt = [n[1], -n[0]];                                    // to the viewer's right, looking at the wall
   const flip = (front.b[0] - front.a[0]) * right[0] + (front.b[1] - front.a[1]) * right[1] < 0;
@@ -274,6 +273,7 @@ function facade(g: THREE.Group, ring: Pt[], gz: number, spec: NeighbourhoodJ['ho
   };
   const doors = { wood: 0x8a5a2e, dark: 0x2c2523, grey: 0x5c6066 };
   for (const f of spec.features as FacadeFeatureJ[]) {
+    if (f === skip) continue;                                          // the real front door stands there
     const w = f.w ?? 1, ht = f.h ?? 1.2, sill = f.sill ?? 0;
     if (f.type === 'door') panel(f.t, w, 0, ht, mat(doors[f.color ?? 'dark']), 0.03);
     else if (f.type === 'window') {

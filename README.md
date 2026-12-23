@@ -73,6 +73,35 @@ Orientation (fitted on the geoportal orthophoto, `site` in the config): the entr
 - Roof windows 78×118 (2× over 2/6, 2× over 2/8), roof hatch 45×55,
   chimney 0.88×0.74 to +8.99 in grey clinker — all positioned from *Rzut dachu* (`roofItems` / `chimney` in the config).
 
+## Game: keys, neighbour houses, portal
+
+- Every neighbour house (16) has a hollow shell, a locked front door and a random interior, new on each page load (`src/interiors.ts`).
+- A defeated boss drops a key. One key unlocks one house (`E` at the door).
+- 4 portal pieces: one in your house, one on the plot, and one in each of the first two houses you unlock. `J` places the portal in front of you (and moves it later).
+- Through the portal is the mirror world (`src/mirror.ts`): the same layout under a violet sky, with wisps, stalkers and the Warden boss, which also drops keys. Zombies, skeletons, the dog and the macaw stay at home.
+- Progress is not saved. Console helpers: `dom3d.giveKey()`, `dom3d.givePieces()`, `dom3d.spawnBoss()`.
+
+### Tower, underground and drone
+
+- **Tower** on the plot, left of the garage front: a stair winds up to the roof deck (`src/tower.ts`); the drone docks there.
+- **Lifts** (`E`) in the tower, your garage and every neighbour house lead to the underground level (`src/underground.ts`). A neighbour's lift stays locked until that house is unlocked (a key works from below too).
+- **Underground:** great hall, treasure room, mine, and tunnels to every lift.
+- **Mine:** take the pickaxe from the chest in the great hall, click on rock. The anvil upgrades it: Wooden → Iron → Golden → Diamond (diamond ore needs at least iron).
+- **Drone:** use any computer (your own, the hall's, a neighbour's). `W A S D`, `Space` / left `Shift`, mouse; `R` record, `H` back to the tower, `E` exit. It has night vision. Up to a minute of footage, kept until reload.
+- **Treasures:** the mine also holds silver, platinum, rubies, emeralds and quartz. With the diamond pickaxe, everything but stone and iron goes to the safe at the back of the vault (`E` opens it).
+- **Map:** `Tab` pulls out a map of the underground: entrances, treasury, mine.
+- The tower has a door (`E`).
+- **TVs** (yours, the neighbours', underground) play the footage; `E` on a TV switches recordings.
+
+## Cupboards, computers and the mini-world (`src/stuff/`)
+
+- **Cupboards** (`E`, look down a little): wardrobes, kitchen cupboards, chests of drawers and cabinets, in your house and the neighbour houses, filled anew on each page load. Everything one-of-a-kind is somewhere in your own house.
+- **Finds:** camera, radio, flash drive, 4 music discs, 4 games, Notepad and Paint install discs, food (+1 life), sword / spear / crossbow, and the wand. `Enter` (or 🎒) opens the bag; `1` light, `2` weapon (again: next), `3` wand, `4` camera, `5` building blocks.
+- **Computers:** drone, mini-world builder, photos, music, and the apps and games you have found.
+- **Mini-world:** cast the wand, walk into the green portal: a 6 × 6 × 6 m meadow with dogs, cats, chickens and a rabbit, no monsters (time stands still for them at home). Left click removes a block, right click places one, `[` `]` or `6`–`9` change the block, `F` flies. The portal behind you leads home.
+- **Back home:** edit the creation on a computer, or unfold it on the plot from the bag and keep building with `5`, up to 12 × 12 × 10 m.
+- The creation, notepad text and painting are saved in the browser; finds and photos last until reload. Console helper: `dom3d.stuff.take('wand')`.
+
 ## Dev tools
 
 - `node tools/shot.mjs <outDir> '<views json>'` — headless screenshots (needs the dev server running).

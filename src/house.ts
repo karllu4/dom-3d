@@ -970,7 +970,7 @@ function buildOutside(h: HouseJ, mats: Materials, root: THREE.Group, world: Worl
   }
 }
 
-export interface Openable { noun?: string; open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
+export interface Openable { prompt?: string; noun?: string; open: boolean; center: Pt; floorZ: number; label: string; toggle(): void; update(dt: number): void }
 
 /**
  * Sectional garage door (Hörmann-style): panels with horizontal ribs, closed = vertical just inside the

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HouseJ } from './types';
+import type { HouseJ, Pt } from './types';
 import type { World } from './physics';
 import { solidFromRect } from './physics';
 import { makeRoofHeight } from './roof';
@@ -12,7 +12,10 @@ import { buildMacaw } from './parrot';
  * Interior design v1: simple, clean furniture models built from boxes/cylinders (toggle with F).
  * Palette: light oak, warm white fronts, anthracite accents, grey fabric — matches the Winchester windows.
  */
-export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Group> {
+/** furniture you can open: what it is called */
+const STORAGE: Record<string, string> = { counter: 'kitchen cupboard', tall: 'tall cupboard', tvunit: 'TV cabinet', rtv: 'TV cabinet', vanity: 'bathroom cabinet', nightstand: 'bedside cabinet', wardrobe: 'wardrobe', parrotwardrobe: 'wardrobe', dresser: 'chest of drawers' };
+
+export function buildFurniture(h: HouseJ, world: World, cupboards: { name: string; ring: Pt[]; floorZ: number }[] = []): Record<string, THREE.Group> {
   const groups: Record<string, THREE.Group> = { parter: new THREE.Group(), poddasze: new THREE.Group() };
   for (const k in groups) groups[k].name = 'furniture';
   let g = groups.parter;      // current item group (positioned at the floor height of its level)
@@ -83,6 +86,10 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
   for (const f of h.furniture ?? []) {
     const r = f.rect;
     z0 = f.z ?? 0;
+    if (STORAGE[f.type]) {
+      const [x0, y0, x1, y1] = f.rect ?? [f.at![0] - 0.22, f.at![1] - 0.2, f.at![0] + 0.22, f.at![1] + 0.2];
+      cupboards.push({ name: STORAGE[f.type], ring: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], floorZ: z0 });
+    }
     g = new THREE.Group();
     g.position.y = z0;
     groups[z0 > 2 ? 'poddasze' : 'parter'].add(g);
@@ -225,7 +232,7 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
         const [x0, y0, x1, y1] = r!;
         box(x0, y0, 0.12, x1, y1, 0.5, oak);
         const cy = (y0 + y1) / 2, wx = Math.max(x0, x1) - 0.03;
-        box(wx - 0.03, cy - 0.73, 1.0, wx, cy + 0.73, 1.83, glassBlack);   // 65" TV on the wall
+        box(wx - 0.03, cy - 0.73, 1.0, wx, cy + 0.73, 1.83, glassBlack).userData.tv = [-1, 0, 0];   // 65" TV on the wall
         block(r!, 0.5);
         break;
       }
@@ -253,7 +260,7 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
         for (const [u, top] of [[(-L + T + m0) / 2, H - T], [(m1 + L - T) / 2, H - T], [m0 / 2, nicheBot - T], [m1 / 2, nicheBot - T]])
           b(u - 0.06, F - 0.004, top - 0.025, u + 0.06, F + 0.001, top - 0.004, grip);
         block(r!, H);
-        if (f.tv) b(-0.62, -F + 0.02, H + 0.45, 0.62, -F + 0.05, H + 0.45 + 0.71, glassBlack);   // 55" TV on the wall above
+        if (f.tv) b(-0.62, -F + 0.02, H + 0.45, 0.62, -F + 0.05, H + 0.45 + 0.71, glassBlack).userData.tv = [0, 0, 1];   // 55" TV on the wall above
         break;
       }
       case 'bed': {                   // bed: oak frame, mattress, headboard on the `head` side, pillows, duvet
@@ -507,9 +514,9 @@ export function buildFurniture(h: HouseJ, world: World): Record<string, THREE.Gr
           const off = w[1] === '1' ? -1 : 1;               // direction from the wall into the room
           const wx = w === 'x0' ? x0 : w === 'x1' ? x1 : cx, wy = w === 'y0' ? y0 : w === 'y1' ? y1 : cy;
           const sx = alongY ? wx + off * 0.15 : cx, sy = alongY ? cy : wy + off * 0.15;
-          if (alongY) { box(sx - 0.015, sy - 0.31, 0.88, sx + 0.015, sy + 0.31, 1.25, glassBlack); box(sx - 0.07, sy - 0.1, 0.75, sx + 0.07, sy + 0.1, 0.76, anth); box(sx - 0.015, sy - 0.02, 0.76, sx + 0.015, sy + 0.02, 0.9, anth);
+          if (alongY) { box(sx - 0.015, sy - 0.31, 0.88, sx + 0.015, sy + 0.31, 1.25, glassBlack).userData.computer = [off, 0, 0]; box(sx - 0.07, sy - 0.1, 0.75, sx + 0.07, sy + 0.1, 0.76, anth); box(sx - 0.015, sy - 0.02, 0.76, sx + 0.015, sy + 0.02, 0.9, anth);
             box(sx + off * 0.3 - 0.07, sy - 0.22, 0.75, sx + off * 0.3 + 0.07, sy + 0.22, 0.77, anth); }
-          else { box(sx - 0.31, sy - 0.015, 0.88, sx + 0.31, sy + 0.015, 1.25, glassBlack); box(sx - 0.1, sy - 0.07, 0.75, sx + 0.1, sy + 0.07, 0.76, anth); box(sx - 0.02, sy - 0.015, 0.76, sx + 0.02, sy + 0.015, 0.9, anth);
+          else { box(sx - 0.31, sy - 0.015, 0.88, sx + 0.31, sy + 0.015, 1.25, glassBlack).userData.computer = [0, 0, off]; box(sx - 0.1, sy - 0.07, 0.75, sx + 0.1, sy + 0.07, 0.76, anth); box(sx - 0.02, sy - 0.015, 0.76, sx + 0.02, sy + 0.015, 0.9, anth);
             box(sx - 0.22, sy + off * 0.3 - 0.07, 0.75, sx + 0.22, sy + off * 0.3 + 0.07, 0.77, anth); }
         }
         box(x0, y0, 0.72, x1, y1, 0.75, oak);

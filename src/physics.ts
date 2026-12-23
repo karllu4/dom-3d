@@ -98,12 +98,14 @@ export class World {
   /** True if nothing blocks the straight plan line (x0,y0)->(x1,y1) for a body of this height standing at `feet` (walls, closed doors). */
   lineClear(x0: number, y0: number, x1: number, y1: number, feet: number, height: number): boolean {
     const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 0.15));
+    const ax = Math.min(x0, x1), ay = Math.min(y0, y1), bx = Math.max(x0, x1), by = Math.max(y0, y1);
+    const near = this.solids.filter((s) => !(s.off || s.z1 <= feet + STEP_UP || s.z0 >= feet + height
+      || s.bbox[0] > bx || s.bbox[2] < ax || s.bbox[1] > by || s.bbox[3] < ay));
     for (let i = 1; i < n; i++) {
       const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
-      for (const s of this.solids) {
-        if (s.off || s.z1 <= feet + STEP_UP || s.z0 >= feet + height) continue;
-        const [bx0, by0, bx1, by1] = s.bbox;
-        if (x < bx0 || x > bx1 || y < by0 || y > by1) continue;
+      for (const s of near) {
+        const [sx0, sy0, sx1, sy1] = s.bbox;
+        if (x < sx0 || x > sx1 || y < sy0 || y > sy1) continue;
         if (pointInRing(x, y, s.ring)) return false;
       }
     }
