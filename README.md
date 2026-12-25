@@ -91,13 +91,17 @@ Orientation (fitted on the geoportal orthophoto, `site` in the config): the entr
 - **Treasures:** the mine also holds silver, platinum, rubies, emeralds and quartz. With the diamond pickaxe, everything but stone and iron goes to the safe at the back of the vault (`E` opens it).
 - **Map:** `Tab` pulls out a map of the underground: entrances, treasury, mine.
 - The tower has a door (`E`).
-- **TVs** (yours, the neighbours', underground) play the footage; `E` on a TV switches recordings.
+- **TVs** (yours, the neighbours', underground) play the footage; `E` on a TV opens the channel menu.
 
 ## Cupboards, computers and the mini-world (`src/stuff/`)
 
 - **Cupboards** (`E`, look down a little): wardrobes, kitchen cupboards, chests of drawers and cabinets, in your house and the neighbour houses, filled anew on each page load. Everything one-of-a-kind is somewhere in your own house.
 - **Finds:** camera, radio, flash drive, 4 music discs, 4 games, Notepad and Paint install discs, food (+1 life), sword / spear / crossbow, and the wand. `Enter` (or 🎒) opens the bag; `1` light, `2` weapon (again: next), `3` wand, `4` camera, `5` building blocks.
-- **Computers:** drone, mini-world builder, photos, music, and the apps and games you have found.
+- **Computers:** drone, mini-world builder, photos, videos, music, and the apps and games you have found.
+- **Videos:** with the camera in hand, right click or `R` records (up to a minute each, 6 kept). Videos on a computer plays camera and drone films and copies them to the flash drive (6 films).
+- **TVs** (`E`): 4 sheep videos, 4 tutorials, camera videos, drone recordings and the flash drive's films; all TVs share one broadcast. The sheep and tutorials are drawn by `shows.ts`.
+- **Radio:** three music stations and a Tutorial Hour read aloud by the browser's voice (also shown as text).
+- **Backpack:** the safe in the underground treasure room takes it, with everything found so far, and gives it back.
 - **Mini-world:** cast the wand, walk into the green portal: a 6 × 6 × 6 m meadow with dogs, cats, chickens and a rabbit, no monsters (time stands still for them at home). Left click removes a block, right click places one, `[` `]` or `6`–`9` change the block, `F` flies. The portal behind you leads home.
 - **Back home:** edit the creation on a computer, or unfold it on the plot from the bag and keep building with `5`, up to 12 × 12 × 10 m.
 - The creation, notepad text and painting are saved in the browser; finds and photos last until reload. Console helper: `dom3d.stuff.take('wand')`.

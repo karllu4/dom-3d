@@ -22,7 +22,7 @@ export function caption(g: CanvasRenderingContext2D, lines: string[], bg = '#0c1
   });
 }
 
-caption(tvFeed.g, ['NO RECORDINGS', 'Fly the drone from any computer and press R']);
+caption(tvFeed.g, ['TUNING…']);
 caption(monitor.g, ['DRONE CONTROL', 'E to take off'], '#10261c');
 
 /** flat screen w × h facing +z */

@@ -232,3 +232,9 @@ canvas.paint { cursor: crosshair; }
 .photos img { width: 100%; border-radius: 6px; }
 .camera-flash { position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 40; animation: flash .35s ease-out forwards; }
 @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
+canvas.tv { display: block; width: min(480px, 100%); margin: 0 auto 8px; border-radius: 8px; background: #000; }
+.stuff-body h3 { margin: 10px 0 4px; font-size: 13px; }
+.stuff-body pre { white-space: pre-wrap; }
+.bag-row span { flex: 1; }
+#rec { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: var(--hud); color: #ff6a5e; font: 700 14px system-ui, sans-serif; z-index: 6; pointer-events: none; }
+#rec.hidden, .menu-open #rec { display: none; }

@@ -76,6 +76,8 @@ export class Underground {
   private safeSign = document.createElement('canvas');
   private safeSignTex = new THREE.CanvasTexture(this.safeSign);
   safeOpen = false;
+  /** your backpack, shown while you keep it in the safe */
+  readonly backpack = new THREE.Group();
   private bounds: Rect = [0, 0, 1, 1];
 
   constructor(groundZ: number, private lifts: Lift[]) {
@@ -343,6 +345,12 @@ export class Underground {
     wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.03, 8, 32).rotateY(Math.PI / 2), this.gold));
     for (let i = 0; i < 3; i++) { const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.04), this.gold); spoke.rotation.x = (i * Math.PI) / 3; wheel.add(spoke); }
     this.group.add(this.safeDoor);
+    const canvas = this.mat(0x4d6b3c, { emissive: 0x16220f }), strap = this.mat(0x2b2620);
+    const part = (w: number, h: number, d: number, m: THREE.Material, x: number, py: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, py, z); this.backpack.add(o); };
+    part(0.24, 0.36, 0.34, canvas, 0, 0.18, 0); part(0.08, 0.18, 0.28, canvas, 0.15, 0.12, 0);
+    for (const s of [-0.09, 0.09]) part(0.012, 0.34, 0.035, strap, 0.126, 0.2, s);
+    this.backpack.position.set(wall + 0.5, this.floorY + 1.62, y + 0.55); this.backpack.visible = false;
+    this.group.add(this.backpack);
     this.safeSign.width = 512; this.safeSign.height = 128;
     this.safeSignTex.colorSpace = THREE.SRGBColorSpace;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(W, W / 4), new THREE.MeshBasicMaterial({ map: this.safeSignTex }));

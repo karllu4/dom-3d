@@ -4,6 +4,8 @@ import type { Player } from '../player';
 import type { Pt } from '../types';
 import { Portal } from '../adventure';
 import { Jukebox, DISCS } from './audio';
+import { CLIP_FPS, grabFrame, type Clip } from './clips';
+import { Television, clipProgram } from './tv';
 import { openDesktop } from './desktop';
 import { ITEMS, WEAPONS, nearestOn, type Cupboard } from './items';
 import { MINI, MiniWorld } from './miniworld';
@@ -27,12 +29,16 @@ export interface Game {
   /** hit what you are looking at */
   strike: (range: number, damage: number, bolt: boolean) => void;
   flyDrone: () => void;
+  droneClips: () => Clip[];
+  /** the simulated date and time, printed on films */
+  when: () => string;
   /** why the wand will not work here, or null */
   wandBlocked: () => string | null;
   /** open ground of the plot (not inside a building) */
   isOpenGround: (x: number, y: number) => boolean;
 }
 
+const MAX_FILM = 480;                        // frames the camera keeps: one minute
 export type Held = 'light' | 'weapon' | 'wand' | 'camera' | 'blocks';
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
@@ -46,6 +52,16 @@ export class Belongings {
   readonly photos: string[] = [];
   readonly cupboards: Cupboard[] = [];
   private owned = new Set<string>();
+  readonly tv: Television;
+  /** films made with the camera */
+  private films: { title: string; clip: Clip }[] = [];
+  private drive: { title: string; clip: Clip }[] = [];
+  private filming: Clip | null = null;
+  private filmAcc = 0;
+  private filmNo = 0;
+  private rec = document.createElement('div');
+  /** what is inside the backpack while it lies in the safe */
+  private stored: { owned: Set<string>; food: string[]; weapon: string } | null = null;
   private food: string[] = [];
   private weapon = '';
   private block = 2;
@@ -78,7 +94,24 @@ export class Belongings {
     bag.onclick = () => this.openBag();
     document.body.appendChild(bag);
     const bar = el('div'); bar.id = 'hotbar'; document.body.appendChild(bar);
+    this.rec.id = 'rec'; this.rec.className = 'hidden'; document.body.appendChild(this.rec);
+    this.jukebox.onSpeech = (line) => game.say(`📻 ${line}`, 5000);
+    this.tv = new Television([
+      { name: 'Camera videos', programs: () => this.films.map((f) => clipProgram(f.title, f.clip)) },
+      { name: 'Drone recordings', programs: () => this.droneFilms().map((f) => clipProgram(f.title, f.clip)) },
+      { name: 'Flash drive', programs: () => (this.has('drive') ? this.drive.map((f) => clipProgram(f.title, f.clip)) : []) },
+    ]);
     this.render();
+  }
+
+  private droneNo = new WeakMap<Clip, number>();
+  private droneCount = 0;
+  private droneFilms() {
+    return this.game.droneClips().map((clip) => {
+      let n = this.droneNo.get(clip);
+      if (!n) this.droneNo.set(clip, (n = ++this.droneCount));      // a film keeps its number when older ones are dropped
+      return { title: `Drone ${n} (${clip.when})`, clip };
+    });
   }
 
   has = (id: string) => this.owned.has(id);
@@ -130,7 +163,7 @@ export class Belongings {
       this.owned.add(id);
       if (d.kind === 'weapon') this.weapon = id;
       const tip: Partial<Record<typeof d.kind, string>> = {
-        camera: 'press 4 to hold it, click to take a photo', radio: 'switch it on from your bag (Enter)', disc: 'play it from your bag or a computer',
+        camera: 'press 4 to hold it · click: photo · right click or R: video', radio: 'switch it on from your bag (Enter)', disc: 'play it from your bag or a computer',
         game: 'now installed on every computer', app: 'now installed on every computer', drive: 'plug it into any computer',
         weapon: 'press 2 to hold it', wand: 'press 3 to hold it, click to open a portal to the mini-world',
       };
@@ -164,13 +197,73 @@ export class Belongings {
         else if (d.kind === 'disc') row(`${d.icon} ${DISCS[id].name}`, 'Play / stop', () => this.game.say(this.jukebox.disc(id)));
         else row(`${d.icon} ${d.name}`);
       }
+      if (this.stored) body.appendChild(el('p', '', 'Your backpack is in the safe in the treasure room. These are the things you picked up since.'));
       if (!this.owned.size && !this.food.length) body.appendChild(el('p', '', 'Nothing yet. Open cupboards and wardrobes with E.'));
       const b = el('div', 'tools'); body.appendChild(b);
       const add = (text: string, f: () => void) => { const x = el('button', '', text); x.onclick = f; b.appendChild(x); };
       add('✋ Bare hand / light (1)', () => hold('light'));
       add('🧱 Building blocks (5)', () => hold('blocks'));
+      if (this.has('camera')) add(this.filming ? '■ Stop video' : '● Record video', () => { this.overlay.close(); if (!this.filming) this.setHeld('camera'); this.toggleFilm(); });
       if (!this.inMini && this.voxels.blocks.size) add(this.plotView.shown ? 'Fold the creation away' : 'Unfold my creation here', () => { this.overlay.close(); if (this.plotView.shown) this.plotView.hide(); else this.unfold(); });
     });
+  }
+
+  // ---------- the camera's videos
+  toggleFilm() {
+    if (this.filming) { this.stopFilm(); return; }
+    if (this.held !== 'camera') return;
+    this.filming = { frames: [], zombies: 0, when: this.game.when() };
+    this.filmAcc = 1;
+    this.game.say('● Recording video. Right click or R to stop');
+    this.showRec();
+  }
+
+  private stopFilm() {
+    const clip = this.filming;
+    if (!clip) return;
+    this.filming = null; this.showRec();
+    if (!clip.frames.length) return;
+    this.films.push({ title: `Video ${++this.filmNo} (${clip.when})`, clip });
+    if (this.films.length > 6) this.films.shift();
+    this.tv.play('Camera videos', this.films.length - 1);
+    this.game.say('Video saved: watch it on any TV or computer', 3500);
+  }
+
+  private showRec() {
+    this.rec.classList.toggle('hidden', !this.filming);
+    if (this.filming) this.rec.textContent = `● REC ${Math.floor(this.filming.frames.length / CLIP_FPS)} s`;
+  }
+
+  // ---------- the backpack and the safe
+  openSafe(setDoor: (open: boolean) => void, showBackpack: (there: boolean) => void) {
+    setDoor(true);
+    this.overlay.show('The safe', (body) => {
+      body.appendChild(el('p', '', this.stored ? 'Your backpack is inside, with everything you had in it.' : 'Leave your backpack here and its contents are locked away until you take it back.'));
+      const b = el('button', 'row primary', this.stored ? '🎒 Take your backpack' : '🎒 Put your backpack in the safe');
+      b.onclick = () => {
+        if (this.stored) this.takeBackpack(); else this.storeBackpack();
+        showBackpack(!!this.stored);
+        this.overlay.close();
+      };
+      body.appendChild(b);
+    }, null, () => setDoor(false));
+  }
+
+  private storeBackpack() {
+    this.stopFilm(); this.jukebox.stop();
+    this.stored = { owned: this.owned, food: this.food, weapon: this.weapon };
+    this.owned = new Set(); this.food = []; this.weapon = '';
+    if (this.held !== 'blocks') this.held = 'light';
+    this.render();
+    this.game.say('Your backpack is in the safe', 3500);
+  }
+
+  private takeBackpack() {
+    const s = this.stored!;
+    this.stored = null;
+    this.owned = new Set([...s.owned, ...this.owned]); this.food = [...s.food, ...this.food]; this.weapon = this.weapon || s.weapon;
+    this.render();
+    this.game.say('You take your backpack', 3000);
   }
 
   // ---------- hands
@@ -187,6 +280,7 @@ export class Belongings {
       this.weapon = all[(all.indexOf(this.weapon) + 1) % all.length];
     }
     this.held = h;
+    if (h !== 'camera') this.stopFilm();
     this.render();
     if (h === 'blocks') this.game.say(`Blocks: left click removes · right click places · 6–9 or [ ] change block (${TYPES[this.block].name})`, 4000);
     else if (h === 'weapon') this.game.say(`${ITEMS[this.weapon].name} in hand`);
@@ -230,6 +324,7 @@ export class Belongings {
     const from = this.game.camera.position;
     if (this.inMini && button === 0 && this.held !== 'camera') { const said = this.mini.pet(from, dir); if (said) { this.game.say(said); return true; } }
     if (this.held === 'blocks') { this.build(button, from, dir); return true; }
+    if (this.held === 'camera' && button === 2) { this.toggleFilm(); return true; }
     if (button !== 0) return false;
     if (this.held === 'camera') { this.snap = true; return true; }
     if (this.held === 'wand') { this.cast(dir); return true; }
@@ -318,6 +413,8 @@ export class Belongings {
     const { player } = this.game;
     this.cool -= dt;
     this.swing = Math.max(0, this.swing - dt);
+    if (!walking) this.stopFilm();                  // the drone or the overview takes over the view
+    this.tv.update(dt);
     this.hands.visible = walking && this.held !== 'light';
     const s = Math.sin((this.swing / 0.3) * Math.PI);
     this.hands.position.set(0.28, -0.24, -0.55 - s * 0.18);
@@ -333,7 +430,16 @@ export class Belongings {
   }
 
   /** call right after rendering: the canvas still holds the frame */
-  capture(source: HTMLCanvasElement) {
+  capture(source: HTMLCanvasElement, dt: number) {
+    if (this.filming && !this.overlay.isOpen) {
+      this.filmAcc += dt;
+      if (this.filmAcc >= 1 / CLIP_FPS) {
+        this.filmAcc = 0;
+        this.filming.frames.push(grabFrame(source, `CAMERA  ${this.filming.when}`));
+        this.showRec();
+        if (this.filming.frames.length >= MAX_FILM) this.stopFilm();
+      }
+    }
     if (!this.snap) return;
     this.snap = false;
     const c = document.createElement('canvas'); c.width = 480; c.height = 270;
@@ -348,6 +454,7 @@ export class Belongings {
   computer() {
     openDesktop({
       overlay: this.overlay, has: this.has, photos: this.photos, jukebox: this.jukebox, voxels: this.voxels,
+      videos: () => [...this.films, ...this.droneFilms()], drive: this.drive,
       flyDrone: () => {
         if (this.inMini) return;
         this.game.flyDrone();

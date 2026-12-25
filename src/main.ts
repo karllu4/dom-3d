@@ -436,7 +436,7 @@ async function main() {
   const showHaul = () => under.showHaul(mining.bag.gold + mining.safe.gold, mining.bag.diamond + mining.safe.diamond, mining.safe);
   showHaul();
   // the safe stands against the back (west) wall of the vault
-  hs.doors.push(usable([-16.6, 6], under.floorY, () => (under.safeOpen ? 'close the safe' : 'open the safe'), () => { under.safeOpen = !under.safeOpen; }));
+  hs.doors.push(usable([-16.6, 6], under.floorY, () => 'open the safe', () => stuff.openSafe((open) => { under.safeOpen = open; }, (there) => { under.backpack.visible = there; })));
 
   // chests (one holds the pickaxe), the workbench, and treasure chests with a little head start on the upgrades
   const chest = (x: number, y: number, ry: number, prompt: () => string, open: () => void) => {
@@ -480,6 +480,8 @@ async function main() {
     heal: () => { if (lives >= 3) return false; lives++; renderLives(); return true; },
     strike: (range, damage, bolt) => strike(range, damage, bolt),
     flyDrone: () => { walkIn(); pilot(); },
+    droneClips: () => drone.finished,
+    when: () => $('sim-when').textContent ?? '',
     wandBlocked: () => (player.world !== hs.world ? 'The wand does not work underground' : dimension === 'mirror' ? 'The wand does not work in the mirror world' : null),
     isOpenGround: (x, y) => !indoors(x, y) && (!house.surroundings?.plot || pointInRing(x, y, house.surroundings.plot)) && hs.world.groundAt(x, y, gz + 0.05) <= gz + 0.05,
   });
@@ -500,12 +502,13 @@ async function main() {
     toast('Drone: W A S D · Space up · left Shift down · mouse look · R record · H return to tower · E exit', 6000);
   };
   const computer = (at: [number, number], floor: number, active?: () => boolean) => hs.doors.push(usable(at, floor, () => 'use computer', () => stuff.computer(), undefined, active));
-  const tvSet = (at: [number, number], floor: number, active?: () => boolean) => hs.doors.push(usable(at, floor, () => (drone.clips.length ? 'TV · next recording' : 'TV · drone recordings'), () => toast(drone.nextClip(), 3500), undefined, active));
+  const tvSet = (at: [number, number], floor: number, active?: () => boolean) => hs.doors.push(usable(at, floor, () => `watch TV · on now: ${stuff.tv.now}`, () => stuff.tv.menu(stuff.overlay), undefined, active));
   for (const y of [11.5, 14, 17]) computer([-5.5, y], under.floorY);
   for (const x of [2, 6, 10]) { under.tv(x, -5.88, 1.75, 0, 3.2); tvSet([x, -5.2], under.floorY); }
   under.tv(6, 21.88, 1.9, Math.PI, 3.6); tvSet([6, 21], under.floorY);
   for (const at of under.tvs) tvSet(at, under.floorY);
   for (const h of homes) { const inside = () => h.contains(player.pos.x, player.pos.y); computer(h.computer, h.floorZ, inside); tvSet(h.tv, h.floorZ, inside); }
+  drone.onSaved = () => stuff.tv.play('Drone recordings', drone.finished.length - 1);
   // your own TVs and monitor show the same feeds
   hs.root.updateMatrixWorld(true);
   const ownScreens: THREE.Mesh[] = [];
@@ -556,6 +559,7 @@ async function main() {
     const swallow = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { swallow(); if (!e.repeat) stuff.openBag(); return; }
     if (e.code === 'BracketLeft' || e.code === 'BracketRight') { stuff.cycleBlock(e.code === 'BracketLeft' ? -1 : 1); return; }
+    if (e.code === 'KeyR' && stuff.held === 'camera') { swallow(); if (!e.repeat) stuff.toggleFilm(); return; }
     const n = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (n && !navMode && !tape.active) {
       swallow();
@@ -1224,7 +1228,7 @@ async function main() {
       renderer.setRenderTarget(null);
       composer.render(dt);
     } else renderer.render(scene, camera);
-    stuff.capture(renderer.domElement);
+    stuff.capture(renderer.domElement, dt);
     if (drone.piloting) drone.capture(dt, renderer.domElement, drone.recording ? zombiesInView() : 0, $('sim-when').textContent ?? '');
   });
 }

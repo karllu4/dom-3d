@@ -1,3 +1,5 @@
+import { TUTORIALS } from './shows';
+
 /** The radio and the music discs: original little tunes synthesised with WebAudio (no sound files). */
 interface Tune { name: string; bpm: number; root: number; scale: number[]; wave: OscillatorType; seed: number; bass: number[] }
 
@@ -20,19 +22,23 @@ export class Jukebox {
   private out: GainNode | null = null;
   private station = -1;
   playing: string | null = null;
+  /** shows what the radio is saying */
+  onSpeech: (line: string) => void = () => {};
 
   stop() {
     clearInterval(this.timer); this.timer = undefined;
     this.out?.disconnect(); this.out = null;
     this.playing = null; this.station = -1;
+    globalThis.speechSynthesis?.cancel();
   }
 
-  /** off → station 1 → 2 → 3 → off; returns what to tell the player */
+  /** off → three music stations → the tutorial hour → off; returns what to tell the player */
   radio() {
     const next = this.station + 1;
     this.stop();
-    if (next >= STATIONS.length) return 'Radio off';
+    if (next > STATIONS.length) return 'Radio off';
     this.station = next;
+    if (next === STATIONS.length) { this.tutorials(); return '📻 Tutorial Hour'; }
     this.start(STATIONS[next], 'radio');
     return `📻 ${STATIONS[next].name}`;
   }
@@ -43,6 +49,20 @@ export class Jukebox {
     if (again) return 'Music stopped';
     this.start(DISCS[id], id);
     return `♪ ${DISCS[id].name}`;
+  }
+
+  private tutorials() {
+    this.playing = 'radio';
+    const lines = TUTORIALS.flatMap((t) => [`${t.title}.`, ...t.lines]);
+    let i = 0;
+    const next = () => {
+      const line = lines[i++ % lines.length];
+      this.onSpeech(line);
+      const voice = globalThis.speechSynthesis;
+      if (voice) { voice.cancel(); const u = new SpeechSynthesisUtterance(line); u.lang = 'en-GB'; voice.speak(u); }
+    };
+    this.timer = setInterval(next, 5500);
+    setTimeout(() => { if (this.station === STATIONS.length && i === 0) next(); }, 1200);
   }
 
   private start(t: Tune, id: string) {

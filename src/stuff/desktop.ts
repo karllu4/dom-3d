@@ -1,4 +1,5 @@
 import { DISCS, type Jukebox } from './audio';
+import { CLIP_FPS, type Clip } from './clips';
 import { GAMES } from './games';
 import { ITEMS } from './items';
 import type { Overlay } from './overlay';
@@ -9,6 +10,9 @@ export interface DesktopState {
   overlay: Overlay;
   has: (id: string) => boolean;
   photos: string[];
+  /** films made with the camera and the drone, and what is on the flash drive */
+  videos: () => { title: string; clip: Clip }[];
+  drive: { title: string; clip: Clip }[];
   jukebox: Jukebox;
   voxels: Voxels;
   flyDrone: () => void;
@@ -35,6 +39,7 @@ export function openDesktop(s: DesktopState) {
     icon('🚁', 'Drone', () => { s.overlay.close(); s.flyDrone(); });
     icon('🧊', 'Mini-world', () => app('Mini-world', (b) => builder(b, s.voxels)));
     icon('🖼️', `Photos (${s.photos.length})`, () => app('Photos', (b) => gallery(b, s)));
+    icon('🎬', 'Videos', () => app('Videos', (b) => videos(b, s)));
     icon('🎵', 'Music', () => app('Music', (b) => music(b, s)));
     icon('📝', 'Notepad', () => app('Notepad', notepad), !s.has('app-notepad'));
     icon('🎨', 'Paint', () => app('Paint', paint), !s.has('app-paint'));
@@ -42,8 +47,65 @@ export function openDesktop(s: DesktopState) {
       const d = ITEMS[id], name = d.name.replace('Game: ', '');
       icon(d.icon, name, () => app(name, GAMES[id]), !s.has(id));
     }
-    icon('💾', 'Flash drive', () => app('Flash drive', (b) => { b.append(el('h3', '', 'README.txt'), el('pre', '', s.note())); }), !s.has('drive'));
+    icon('💾', 'Flash drive', () => app('Flash drive', (b) => flashDrive(b, s)), !s.has('drive'));
   });
+}
+
+const DRIVE_FILES = 6;
+const length = (c: Clip) => `${Math.max(1, Math.round(c.frames.length / CLIP_FPS))} s`;
+
+/** a small screen under the list; returns how to play on it */
+function player(body: HTMLElement) {
+  const screen = el('canvas', 'tv'); screen.width = 320; screen.height = 180; screen.style.display = 'none';
+  body.appendChild(screen);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const g = screen.getContext('2d')!;
+  return {
+    play(c: Clip) {
+      clearInterval(timer);
+      screen.style.display = 'block';
+      let i = 0;
+      const next = () => { const f = c.frames[i++ % c.frames.length]; if (f) g.drawImage(f, 0, 0); };
+      next();
+      timer = setInterval(next, 1000 / CLIP_FPS);
+    },
+    stop: () => clearInterval(timer),
+  };
+}
+
+function videos(body: HTMLElement, s: DesktopState) {
+  const list = el('div', 'items'); body.appendChild(list);
+  const screen = player(body);
+  const films = s.videos();
+  if (!films.length) list.appendChild(el('p', '', 'No films yet. Hold the camera (4) and right click, or fly the drone and press R.'));
+  for (const { title, clip } of films) {
+    const row = el('div', 'bag-row');
+    const copy = button('Copy to flash drive', () => {
+      if (!s.has('drive')) { s.say('You need a flash drive: look in the cupboards'); return; }
+      if (s.drive.length >= DRIVE_FILES) { s.say('The flash drive is full: delete a film from it first'); return; }
+      s.drive.push({ title, clip: { ...clip, frames: [...clip.frames] } });
+      copy.textContent = '✓ On the flash drive'; copy.disabled = true;
+      s.say(`💾 ${title} copied to the flash drive`);
+    });
+    if (s.drive.some((d) => d.title === title)) { copy.textContent = '✓ On the flash drive'; copy.disabled = true; }
+    row.append(el('span', '', `${title} · ${length(clip)}`), button('▶ Play', () => screen.play(clip)), copy);
+    list.appendChild(row);
+  }
+  return { stop: screen.stop };
+}
+
+function flashDrive(body: HTMLElement, s: DesktopState) {
+  body.append(el('h3', '', 'README.txt'), el('pre', '', s.note()), el('h3', '', `Films ${s.drive.length}/${DRIVE_FILES}`));
+  const list = el('div', 'items'); body.appendChild(list);
+  const screen = player(body);
+  if (!s.drive.length) list.appendChild(el('p', '', 'No films on the drive. Copy them from the Videos app.'));
+  for (const file of s.drive) {
+    const row = el('div', 'bag-row');
+    row.append(el('span', '', `${file.title} · ${length(file.clip)}`), button('▶ Play', () => screen.play(file.clip)),
+      button('Delete', () => { s.drive.splice(s.drive.indexOf(file), 1); screen.stop(); row.remove(); }));
+    list.appendChild(row);
+  }
+  return { stop: screen.stop };
 }
 
 function notepad(body: HTMLElement) {

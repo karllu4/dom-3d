@@ -9,6 +9,7 @@ export class Overlay {
   private body = document.createElement('div');
   private running: Running = {};
   private onBack: (() => void) | null = null;
+  private onClose: (() => void) | null = null;
 
   constructor(private hooks: { opened: () => void; closed: () => void }) {
     this.root.id = 'stuff'; this.root.className = 'hidden';
@@ -32,8 +33,9 @@ export class Overlay {
   }
 
   /** replace the window's contents; `render` may return a running game to get the keys */
-  show(title: string, render: (body: HTMLElement) => Running | void, onBack: (() => void) | null = null) {
+  show(title: string, render: (body: HTMLElement) => Running | void, onBack: (() => void) | null = null, onClose: (() => void) | null = null) {
     this.running.stop?.();
+    this.onClose = onClose;
     this.title.textContent = title;
     this.onBack = onBack; this.back.style.visibility = onBack ? 'visible' : 'hidden';
     this.body.replaceChildren();
@@ -47,6 +49,7 @@ export class Overlay {
     if (!this.isOpen) return;
     this.running.stop?.(); this.running = {};
     this.isOpen = false; this.root.classList.add('hidden'); this.body.replaceChildren();
+    this.onClose?.(); this.onClose = null;
     this.hooks.closed();
   }
 }

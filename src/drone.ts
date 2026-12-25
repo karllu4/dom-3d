@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import type { World } from './physics';
-import { FEED_H, FEED_W, caption, tvFeed } from './screens';
+import { CLIP_FPS as FPS, grabFrame, type Clip } from './stuff/clips';
 
 /**
  * Camera drone. Flown from any computer: the view becomes the drone's camera. Recording keeps frames of that view,
  * which every TV then plays back in a loop.
  */
-const FPS = 8, MAX_FRAMES = 480;          // one minute of footage; the oldest clips make room
-interface Clip { frames: HTMLCanvasElement[]; zombies: number; when: string }
+const MAX_FRAMES = 480;                   // one minute of footage; the oldest clips make room
 
 export class Drone {
   readonly group = new THREE.Group();
@@ -17,9 +16,8 @@ export class Drone {
   private rotors: THREE.Object3D[] = [];
   private keys = new Set<string>();
   private acc = 0;
-  private playAcc = 0;
-  private frame = 0;
-  private clip = 0;
+  /** a recording has just been saved */
+  onSaved: () => void = () => {};
   private saved = new THREE.Quaternion();
   private heading = 0;
 
@@ -64,7 +62,7 @@ export class Drone {
     this.recording = on;
     if (on) { this.clips.push({ frames: [], zombies: 0, when }); this.acc = 1; }
     else if (!this.clips[this.clips.length - 1]?.frames.length) this.clips.pop();
-    else { this.clip = this.clips.length - 1; this.frame = 0; }       // the TVs show the newest footage
+    else this.onSaved();
   }
 
   /** move the drone with the keys and put the camera in it */
@@ -93,13 +91,7 @@ export class Drone {
     this.acc += dt;
     if (this.acc < 1 / FPS) return;
     this.acc = 0;
-    const c = document.createElement('canvas'); c.width = FEED_W; c.height = FEED_H;
-    const g = c.getContext('2d')!;
-    const k = Math.max(FEED_W / source.width, FEED_H / source.height);   // fill 16:9, cropping the rest
-    g.drawImage(source, (FEED_W - source.width * k) / 2, (FEED_H - source.height * k) / 2, source.width * k, source.height * k);
-    g.font = '600 11px monospace'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 3;
-    g.fillText(`DRONE CAM  ${when}`, 8, 15);
-    if (zombiesInView) { g.fillStyle = '#7dff7d'; g.fillText(`ZOMBIES IN VIEW: ${zombiesInView}`, 8, FEED_H - 8); }
+    const c = grabFrame(source, `DRONE CAM  ${when}`, zombiesInView ? `ZOMBIES IN VIEW: ${zombiesInView}` : '');
     const clip = this.clips[this.clips.length - 1];
     clip.frames.push(c);
     clip.zombies = Math.max(clip.zombies, zombiesInView);
@@ -108,28 +100,11 @@ export class Drone {
     if (total > MAX_FRAMES) clip.frames.shift();
   }
 
-  nextClip() {
-    if (!this.clips.length) return 'Nothing recorded yet: use a computer, fly the drone, press R';
-    this.clip = (this.clip + 1) % this.clips.length; this.frame = 0;
-    const c = this.clips[this.clip];
-    return `Recording ${this.clip + 1}/${this.clips.length} · ${c.when} · zombies: ${c.zombies}`;
-  }
+  /** the finished recordings (not the one still being filmed) */
+  get finished() { return this.recording ? this.clips.slice(0, -1) : this.clips; }
 
-  /** rotors, and the next frame on the TVs */
+  /** rotors */
   update(dt: number) {
     for (const r of this.rotors) r.rotation.y += dt * (this.piloting ? 40 : 0);
-    const shown = this.recording ? this.clips.slice(0, -1) : this.clips;      // not the clip still being filmed
-    this.playAcc += dt;
-    if (this.playAcc < 1 / FPS || !shown.length) return;
-    this.playAcc = 0;
-    this.clip %= shown.length;
-    const c = shown[this.clip];
-    this.frame = (this.frame + 1) % c.frames.length;
-    const g = tvFeed.g;
-    if (c.frames[this.frame]) g.drawImage(c.frames[this.frame], 0, 0); else caption(g, ['NO SIGNAL']);
-    g.fillStyle = '#fff'; g.font = '600 11px monospace'; g.textAlign = 'right';
-    g.fillText(`▶ ${this.clip + 1}/${shown.length}`, FEED_W - 8, 15);
-    g.textAlign = 'left';
-    tvFeed.texture.needsUpdate = true;
   }
 }
