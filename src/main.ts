@@ -15,17 +15,21 @@ import { LoftLadder } from './loftLadder';
 import { Player } from './player';
 import { Minimap, roomAt, levelForFeet } from './hud';
 import { sunPosition, bearingToWorld } from './sun';
-import { buildLighting, setLight, setScene, nextScene, SCENE_NAMES, setAtticMount, updateLightPool } from './lighting';
+import { buildLighting, setLight, setScene, nextScene, SCENE_NAMES, setAtticMount, updateLightPool, limitLightPool } from './lighting';
 import { buildFurniture } from './furniture';
 import { TapeMeasure } from './measure';
 import { isTouch, initTouch } from './touch';
+import { VR, isHeadset, throwArc } from './vr';
+import { StaticBake } from './bake';
 
 const compass = (b: number) => ['N','NE','E','SE','S','SW','W','NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let vr: VR | null = null;
 function showToast(msg: string, ms = 2500) {
+  vr?.say(msg, ms);
   const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
 }
@@ -73,7 +77,7 @@ async function main() {
 
   // ---------- post-processing ("photo" quality, Q toggles): scene -> ambient occlusion -> AgX + sRGB.
   // The scene is rendered into its own MSAA target so the AO uses the real depth (incl. roof-clipped attic walls).
-  const quality = { high: !isTouch };   // phones: no ambient occlusion by default (battery / frame rate)
+  const quality = { high: !isTouch && !isHeadset };   // phones: no ambient occlusion by default (battery / frame rate)
   const sceneRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 });
   sceneRT.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
@@ -111,7 +115,7 @@ async function main() {
   sun.position.copy(center).addScaledVector(sunDir, SUN_DIST);
   sun.target.position.copy(center);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(isTouch ? 2048 : 4096, isTouch ? 2048 : 4096);
+  sun.shadow.mapSize.setScalar(isTouch || isHeadset ? 2048 : 4096);
   const sc = sun.shadow.camera;
   sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 160;   // shadows are received on and around the plot
   sun.shadow.bias = -0.00016;       // in depth-range units: about 2.5 cm
@@ -159,7 +163,7 @@ async function main() {
   const tickSimClock = () => {
     const now = performance.now(), real = Math.min((now - lastWall) / 1000, 10);   // real seconds since the last frame (a hidden tab does not skip the day)
     lastWall = now;
-    if (!simRunning) return;
+    if (!simRunning || vr?.active) return;                               // in a headset the sky refresh would be a visible stutter
     sunState.hour += real * SIM_HOURS_PER_SEC;
     if (sunState.hour > 23.5) sunState.hour = 5;                         // next morning (the slider covers 05:00-23:30)
     simAcc += real;
@@ -179,13 +183,26 @@ async function main() {
   const envScene = new THREE.Scene();
   const envSky = new Sky(); envSky.scale.setScalar(1000); envScene.add(envSky);
   let envRT: THREE.WebGLRenderTarget | null = null, envTimer: ReturnType<typeof setTimeout> | null = null;
+  let skyCam: THREE.CubeCamera | null = null;
   const updateEnv = () => {
     const eu = envSky.material.uniforms;
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG', 'cloudCoverage', 'cloudDensity', 'cloudScale', 'cloudSpeed', 'cloudElevation', 'time']) eu[k].value = su[k].value;
     eu.sunPosition.value.copy(sunDir); eu.showSunDisc.value = 0;
+    const xr = renderer.xr.enabled;
+    renderer.xr.enabled = false;                           // these renders are not for the headset's eyes
     envRT?.dispose();
     envRT = pmrem.fromScene(envScene, 0, 0.1, 2000);
     scene.environment = envRT.texture;
+    if (vr?.active) {                                      // headset: a picture of the sky instead of computing its clouds in every pixel
+      eu.showSunDisc.value = 1;
+      skyCam ??= new THREE.CubeCamera(1, 2000, new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType }));
+      skyCam.update(renderer, envScene);
+      scene.background = skyCam.renderTarget.texture;
+    }
+    sky.visible = !vr?.active;
+    if (!vr?.active) scene.background = null;
+    renderer.xr.enabled = xr;
+    renderer.shadowMap.needsUpdate = true;
   };
   applySun();
   (document.getElementById('sun-month') as HTMLInputElement).value = String(sunState.month);
@@ -288,7 +305,7 @@ async function main() {
   let finishMode = 0;
   const baseRoofH = hs.world.roofH;
   const setFinish = (m: number, quiet = false) => {
-    finishMode = m;
+    finishMode = m; bakeDirty = true;
     if (hs.finish) {
       hs.finish.wool.visible = m === 1; // finished: wool is behind the boards
       hs.finish.board.visible = m === 2;
@@ -302,13 +319,18 @@ async function main() {
     b.classList.toggle('on', m > 0);
     if (!quiet) showToast(['Attic ceiling layer off (current state)', 'Attic: 15 cm wool between rafters + 15 cm under, 30 cm on the ceiling', 'Attic: double plasterboard, flat ceiling 2.80 m (2/8: sloping up to a 3.34 m strip at the south wall)'][m], 3000);
   };
+  // headset: the static house is drawn merged (bake.ts); whatever is shown, hidden or repainted asks for a new merge
+  const bake = new StaticBake(scene, hs.root, hs.doors, house.outside.groundZ);
+  let bakeDirty = false;
   const setPlan = (v: boolean) => {
+    bakeDirty = true;
     state.plan = v;
     const lv = levelForFeet(house, player.feet).id;
     for (const [id, m] of Object.entries(hs.overlays)) m.visible = v && (overview || id === lv);
   };
-  const setRoof = (v: boolean) => { state.roof = v; hs.roof.visible = v; };
+  const setRoof = (v: boolean) => { bakeDirty = true; state.roof = v; hs.roof.visible = v; };
   const setUpper = (v: boolean) => {
+    bakeDirty = true;
     state.upper = v;
     hs.levels['poddasze'].visible = v;
     const c = hs.levels['parter'].getObjectByName('ceilings'); if (c) c.visible = v;   // look into the ground floor from above
@@ -316,6 +338,7 @@ async function main() {
   // ---------- room lighting: L = room you stand in, double L = whole floor
   await stage(0.62, 'Installing the lighting…');
   const roomLights = buildLighting(house, hs.levels);
+  if (isHeadset) limitLightPool(5, 3);
   if (hs.finish) setFinish(2, true); else setAtticMount(0);   // attic starts with the insulation + plasterboard ceiling (I cycles: off / insulation / finished)
   const toast = showToast;
   // ---------- tape measure: T on/off, click = point, Z undo, X clear, N vertex snap
@@ -484,11 +507,11 @@ async function main() {
     lights: () => toggleFloorLights(),
     overview: toggleOverview,
     finish: () => setFinish((finishMode + 1) % 3),
-    furniture: () => { furniture.visible = !furniture.visible; for (const s of hs.world.solids) if (s.tag === 'furniture') s.off = !furniture.visible; $('t-furniture').classList.toggle('on', furniture.visible); },
+    furniture: () => { bakeDirty = true; furniture.visible = !furniture.visible; for (const s of hs.world.solids) if (s.tag === 'furniture') s.off = !furniture.visible; $('t-furniture').classList.toggle('on', furniture.visible); },
     clinker: () => { look.clinker = !look.clinker; applyLook(); },
     site: () => {
       const g = hs.root.getObjectByName('surroundings')!;
-      g.visible = !g.visible;
+      g.visible = !g.visible; bakeDirty = true;
       for (const s of hs.world.solids) if (s.tag === 'neighbour') s.off = !g.visible;
       $('t-site').classList.toggle('on', g.visible);
     },
@@ -569,6 +592,7 @@ async function main() {
   const doorById = (id: string) => hs.doors.find((d) => (d as { id?: string }).id === id) as { recolor: (hex: string) => void } | undefined;
   const foamMap = hs.entrance?.foam.map ?? null;
   const applyLook = () => {
+    bakeDirty = true;
     applyFacadeUniforms({ id: look.raw ? 'raw' : 'x', wall: look.wall, plinth: look.plinth, layers: [...look.layers, ...(look.clinker ? clinkerLayers(look.clinkerColor) : [])] });
     hs.garage?.setLook(look.gate.color, look.gate.wood);
     // slab over the entrance recess: bare concrete as built; with a facade design it is replaced by plastered wall geometry (one continuous plane with the piers and the wall above)
@@ -701,6 +725,7 @@ async function main() {
   Object.assign(window, { dom3d: { setFacade, setLook: (patch: Partial<Look>) => { look = { ...look, ...patch, styleId: 'custom' }; applyLook(); }, player, camera, actions, house, world: hs.world, scene, renderer, menu, doors: hs.doors, roomLights, setLight, pressL, tape, quality } });
 
   addEventListener('resize', () => {
+    if (vr?.active) return;                                // the headset owns the picture size; done again when VR ends
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
@@ -734,6 +759,69 @@ async function main() {
     }, () => player.touch.active && !overview);
   }
 
+  // ---------- headset (WebXR): see vr.ts
+  {
+    const walkTo = (x: number, y: number, z: number) => { setFlying(false); player.teleport(x, y, z); vr!.closeMenu(); };
+    const hour = (d: number) => { stepTime(d); showToast(`${$('sim-when').textContent}`); };
+    vr = new VR(renderer, scene, camera, player, hs.world, {
+      light: toggleRoomLight, scene: cycleRoomScene,
+      fly: () => { setFlying(!player.fly); showToast(player.fly ? 'Flying: right stick up / down · walls do not stop you' : 'Walking'); },
+      door: (dir) => {
+        // the door you point at, else the nearest one
+        let best = null as (typeof hs.doors)[number] | null, bc = 0.85;
+        for (const d of hs.doors) {
+          if ((d as { active?: boolean }).active === false || Math.abs(player.feet - d.floorZ) > 1.2) continue;
+          const dx = d.center[0] - player.pos.x, dy = d.center[1] - player.pos.y, far = Math.hypot(dx, dy);
+          const c = far > 6 ? -1 : (dx * dir.x + dy * dir.z) / (far * Math.hypot(dir.x, dir.z) || 1);
+          if (c > bc) { bc = c; best = d; }
+        }
+        best ??= nearestDoor();
+        best?.toggle();
+        return !!best;
+      },
+      menu: () => [
+        { title: 'Outside', buttons: VIEWPOINTS.map(([label], i) => ({ label, run: () => { goOutside(i); vr!.closeMenu(); } })) },
+        ...house.levels.map((lv) => ({ title: lv.name, buttons: lv.rooms.flatMap((r) => r.labels.map((l) => ({ label: `${l.id} ${l.name}`, run: () => walkTo(l.at[0], l.at[1], r.floorZ + 0.05) }))) })),
+        { title: 'Show / change', buttons: [
+          { label: 'Furniture', on: () => furniture.visible, run: actions.furniture },
+          { label: 'Roof', on: () => state.roof, run: actions.roof },
+          { label: 'Neighbours', on: () => hs.root.getObjectByName('surroundings')!.visible, run: actions.site },
+          { label: 'Attic ceiling', on: () => finishMode > 0, run: actions.finish },
+          { label: 'Floor lights', run: toggleFloorLights },
+          { label: 'Next facade', run: () => setFacade(facadeIdx + 1) },
+          { label: '1 hour earlier', run: () => hour(-1) },
+          { label: '1 hour later', run: () => hour(1) },
+        ] },
+      ],
+      started: () => {
+        menu.classList.add('hidden');
+        renderer.shadowMap.autoUpdate = false;             // redrawn only when something moves
+        updateEnv();
+        bakeDirty = true;
+      },
+      ended: () => {
+        bake.restore();
+        renderer.shadowMap.autoUpdate = true;
+        updateEnv();
+        player.teleport(player.pos.x, player.pos.y, player.feet);
+        menu.classList.remove('hidden');
+        dispatchEvent(new Event('resize'));
+        syncToggles();
+      },
+    });
+    Object.assign((window as unknown as { dom3d: object }).dom3d, { vr, bake, throwArc });
+    if (await VR.supported()) {
+      const b = $('t-vr');
+      b.classList.remove('hidden');
+      b.onclick = () => {
+        if (overview) toggleOverview();
+        toggleTape(false);
+        player.touch.active = false;
+        vr!.start().catch((e) => showToast(`VR did not start: ${(e as Error).message}`, 6000));
+      };
+    }
+  }
+
   // ---------- wait for textures, compile shaders, draw one hidden frame, then reveal
   await stage(0.68, 'Loading textures…');
   while (tex.total > tex.loaded) {
@@ -743,6 +831,11 @@ async function main() {
   updateLightPool(camera.position);
   await stage(0.92, 'Compiling shaders…');
   try { await renderer.compileAsync(scene, camera); } catch { /* the first real frame compiles them anyway */ }
+  if (isHeadset) {                                         // the merged house has shaders of its own: compile them now, not in the headset
+    bake.bake();
+    try { await renderer.compileAsync(scene, camera); } catch { /* as above */ }
+    bake.restore();
+  }
   await stage(0.97, 'Preparing the first frame…');
   renderer.setRenderTarget(sceneRT); renderer.render(scene, camera); renderer.setRenderTarget(null); composer.render(0);
   progress(1, 'Ready');
@@ -753,11 +846,31 @@ async function main() {
   timer.connect(document);
   let lastRoom = '';
   let lastLevel = '';
+  const eye = new THREE.Vector3();
+  let shadowsUntil = 0, doorState = '', lastClimb = '';
+  const vrFrame = (dt: number) => {
+    if (!renderer.xr.isPresenting) return;                 // session still opening
+    vr!.update(dt);
+    player.update(dt);
+    if (bakeDirty) { bakeDirty = false; bake.bake(); renderer.shadowMap.needsUpdate = true; }
+    const doorsNow = hs.doors.map((d) => +d.open).join('');
+    if (doorsNow !== doorState) { doorState = doorsNow; shadowsUntil = performance.now() + 3000; }   // a door is moving
+    if (performance.now() < shadowsUntil) renderer.shadowMap.needsUpdate = true;
+    const { level, label } = roomAt(house, player.pos.x, player.pos.y, player.feet);
+    const key = `${level.id}|${label?.id ?? ''}`;
+    if (key !== lastRoom) { lastRoom = key; if (label) vr!.say(`${label.id} · ${label.name} · ${label.area.toFixed(2)} m²`); }
+    if (level.id !== lastLevel) { lastLevel = level.id; if (state.plan) setPlan(true); }
+    const climb = ladders.map((l) => l.hint(player)).find(Boolean) ? 'Loft ladder: face it, left stick forward = up, back = down' : '';
+    if (climb !== lastClimb) { lastClimb = climb; if (climb) vr!.say(climb, 4000); }
+    updateLightPool(camera.getWorldPosition(eye));
+    renderer.render(scene, camera);
+  };
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = timer.getDelta();
     for (const d of hs.doors) d.update(dt);
     tickSimClock();
+    if (vr?.active) { vrFrame(dt); return; }
     if (overview) {
       orbit.update();
     } else {

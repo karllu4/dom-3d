@@ -4,7 +4,8 @@ import type { World } from './physics';
 import type { LoftLadder } from './loftLadder';
 
 const RADIUS = 0.22;
-const EYE = 1.72, HEIGHT = 1.85; // eye level 172 cm (owner), body ~185 cm
+export const EYE = 1.72;
+const HEIGHT = 1.85; // eye level 172 cm (owner), body ~185 cm
 const EYE_CROUCH = 1.0, HEIGHT_CROUCH = 1.15;
 const WALK = 2.6, RUN = 5.5;   // m/s: brisk walk, Shift = run
 const GRAVITY = 9.81;
@@ -25,6 +26,9 @@ export class Player {
   eye: number | null = null;
   /** on-screen joystick (phones): x right, y down, -1..1; `active` = walking without pointer lock */
   touch = { x: 0, y: 0, active: false };
+
+  /** headset: the camera hangs on a rig that is moved instead (vr.ts) */
+  xr: { place(x: number, eye: number, y: number): void; face(yaw: number): void } | null = null;
 
   constructor(public camera: THREE.PerspectiveCamera, dom: HTMLElement, private world: World) {
     this.controls = new PointerLockControls(camera, dom);
@@ -62,7 +66,8 @@ export class Player {
     this.feet = Number.isFinite(g) ? g : feet;
     this.vz = 0;
     this.eyeSmooth = this.feet + (this.crouch ? EYE_CROUCH : EYE);
-    if (yawDeg !== undefined) this.camera.rotation.set(0, (-yawDeg * Math.PI) / 180, 0, 'YXZ');
+    if (yawDeg !== undefined && this.xr) this.xr.face((-yawDeg * Math.PI) / 180);
+    else if (yawDeg !== undefined) this.camera.rotation.set(0, (-yawDeg * Math.PI) / 180, 0, 'YXZ');
     this.syncCamera();
   }
 
@@ -149,7 +154,8 @@ export class Player {
     const target = this.feet + (this.eye ?? (this.crouch && !this.fly ? EYE_CROUCH : EYE));
     // smooth only upward steps (stairs); falling follows directly
     this.eyeSmooth = target > this.eyeSmooth ? this.eyeSmooth + (target - this.eyeSmooth) * Math.min(1, dt * 14) : target;
-    this.camera.position.set(this.pos.x, this.eyeSmooth, this.pos.y);
+    if (this.xr) this.xr.place(this.pos.x, this.eyeSmooth, this.pos.y);
+    else this.camera.position.set(this.pos.x, this.eyeSmooth, this.pos.y);
   }
 
   yaw(): number {

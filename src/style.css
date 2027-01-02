@@ -186,6 +186,7 @@ body.menu-open #sim-time { display: none; }
 /* menu: three ways to look at the house, then places, then folded settings */
 .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .views button { width: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); text-align: left; font-size: 14px; font-weight: 400; }
+.views button.hidden { display: none; }
 .views button b { display: block; font-size: 17px; }
 .views button span { font-size: 13px; opacity: .85; }
 .views button:hover { border-color: var(--accent); }

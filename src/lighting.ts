@@ -592,6 +592,11 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
   return out;
 }
 
+/** Headsets: fewer real lights, every one of them is paid for in every pixel of both eyes. Once, before the shaders compile. */
+export function limitLightPool(points: number, spots: number) {
+  for (const l of [...poolPoints.splice(points), ...poolSpots.splice(spots)]) l.removeFromParent();
+}
+
 /** Assign the real lights to the fixtures that matter most for the viewer (brightness / squared distance). Call every frame. */
 const scored: { score: number; l: THREE.Light }[] = [];
 export function updateLightPool(focus: THREE.Vector3) {

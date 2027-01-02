@@ -15,6 +15,12 @@ The menu (`Esc`) starts with three views: **Walk**, **Fly** and **Overview**, th
 Controls: `WASD` walk (2.6 m/s) · `Shift` run (5.5 m/s) · `C` crouch · `N` fly on / off (through walls; `Space` up, left `Shift` down; click = read the point under the crosshair: x, y, z + which mesh, listed bottom-left and copied to the clipboard; right-click or `Z` removes the last point, `X` all) · `1` front, `2` garden, `3` terrace side, `4` garage side (walking or flying) · `V` next facade design · `Q` render quality (photo: ambient occlusion + sky lighting + AgX tone mapping / fast) · mouse look ·
 `P` plan overlay on the floor · `R` roof · `U` attic · `L` light in your room, `L L` (double) all lights on your floor (lighting design per room in `lighting` in the config: opal ceiling lamps in rooms, 3 dining pendants, LED downlights only in hall/corridors/bathrooms, kitchen beam strip, bathroom mirror strip, garage/utility battens) · `O` overview (orbit; double-click a floor to walk there) · `M` minimap · `T` tape measure (click two points at the crosshair, distance in cm; `N` vertex snap, right-click or `Z` undo, `X` clear; `Esc`, `T` or a right-click with nothing left to undo finishes, finished measurements stay until `X`) · `Esc` menu (teleport to any room).
 
+### Headset (Meta Quest)
+
+Open the site in the Quest's own browser and press **Enter VR** in the menu (the button only shows where VR is available; WebXR needs `https://` or `localhost`). Left stick: walk, with the grip held: run · right stick: turn 30°, forward: aim a teleport, release: go · trigger: open / close the door you point at · `A` room light · `B` light scene · `X` menu (rooms, furniture, roof, facade, time, sitting down, leave VR) · `Y` fly, right stick up / down = height. Real steps in the room count too.
+
+`src/vr.ts` is the rig, controllers and menu; `src/bake.ts` merges the static meshes per material while the session runs (about 3000 draw calls down to a few hundred), so anything that shows, hides or repaints static meshes must set `bakeDirty` in `main.ts`. On a Quest there are also fewer real lights and a smaller shadow map.
+
 ## Checks
 
 `npm run build` type-checks and builds. `npm run smoke` (against `npm run preview`) loads the built site headless and fails on any page error or HTTP 4xx/5xx; CI runs it before deploying. Headless tools in `tools/` (`walktest`, `gaps`, `shot`) find Chromium via `$CHROME_PATH` or the newest `~/.cache/ms-playwright/chromium-*` (`npx playwright-core install chromium`).
