@@ -80,6 +80,8 @@ export class TapeMeasure {
   }
 
   get count() { return this.list.length; }
+  /** nothing to undo: no finished measurement and no pending start point */
+  get empty() { return !this.list.length && !this.start; }
 
   /** Place a point at the current crosshair hit. Returns the finished distance (m) when a measurement completes. */
   click(): number | null {

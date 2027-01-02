@@ -299,7 +299,7 @@ def surroundings(levels):
 def main():
     plans = cfg['plansDir']
     out = {'levels': [], 'openings': cfg['openings'], 'stairs': cfg['stairs'], 'outside': cfg['outside'],
-           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'loftHatch': cfg.get('loftHatch'), 'loweredSlabs': cfg.get('loweredSlabs', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', []), 'vents': cfg.get('vents', [])}
+           'spawn': cfg['spawn'], 'site': cfg.get('site'), 'furniture': cfg.get('furniture', []), 'chimney': cfg.get('chimney'), 'beams': cfg.get('beams', []), 'loftHatch': cfg.get('loftHatch'), 'loweredSlabs': cfg.get('loweredSlabs', []), 'julietColor': cfg.get('julietColor', '#7a7c7b'), 'steel': cfg.get('steel'), 'timberPosts': cfg.get('timberPosts'), 'hvac': cfg.get('hvac', []), 'vents': cfg.get('vents', []), 'manifolds': cfg.get('manifolds', [])}
     os.makedirs(os.path.join(ROOT, 'public', 'plans'), exist_ok=True)
     st = cfg['stairs']
     ground_spaces = []   # (polygon, ceiling z) of ground-floor rooms, filled by the first level
@@ -549,7 +549,7 @@ def main():
                 if reg.area > 1e-6: main_regions.append((pl, reg))
         overrides = {o['room']: o for o in af.get('bayLining', [])}
         flatten = set(af.get('flattenBays', []))
-        chamfer = af.get('chamferSteps', {})            # room id -> width (m) of the inclined plane that replaces a vertical roof step
+        bay_end = af.get('bayEndAt', {})                # room id -> x positions where a bay lining ends at an upright cheek (as built)
       # rooms where the main-slope lining runs unbroken (no bay niche / vertical step)
         extra_steps = []
         for rm in out['levels'][1]['rooms']:
@@ -585,42 +585,25 @@ def main():
                         extra_steps.append({'p': [zx, round(ya, 3), zx, round(yb, 3)], 'lo': [round(la, 3), round(lb, 3)], 'hi': [round(ha, 3), round(hb, 3)]})
             else:
                 pieces = [(f['plane'], room.intersection(Polygon(f['outer'], f['holes']).buffer(0))) for f in core]
-            cw = next((chamfer[i] for i in rm['ids'] if i in chamfer), None)
-            if cw:
-                # replace each vertical step in this room by ONE inclined plane joining the lower and the higher lining:
-                # it contains the step's bottom edge (so it meets the lower lining exactly there) and meets the higher
-                # lining along a crease at distance cw from the step; no vertical panel is left
-                import numpy as np
-                for st in out['roof']['steps']:
-                    sx0, sy0, sx1, sy1 = st['p']
-                    if abs(sx1 - sx0) > 1e-6: continue
-                    ln = LineString([(sx0, min(sy0, sy1)), (sx0, max(sy0, sy1))])
-                    inside = room.intersection(ln)
-                    if inside.is_empty or inside.length < 0.2: continue
-                    ya, yb = inside.bounds[1], inside.bounds[3]
-                    def lohi(y):
-                        t = (y - sy0) / (sy1 - sy0)
-                        return st['lo'][0] + (st['lo'][1] - st['lo'][0]) * t, st['hi'][0] + (st['hi'][1] - st['hi'][0]) * t
-                    (la, ha), (lb, hb) = lohi(ya), lohi(yb)
-                    yv, yw = (ya, yb) if (ha - la) < (hb - lb) else (yb, ya)       # valley end (no step) / tall end
-                    lv, lw = (la, lb) if yv == ya else (lb, la)
-                    ymid = (ya + yb) / 2
-                    def Hc(x, y):
-                        c = [(Hp(f['plane'], x, y), f['plane']) for f in core if Polygon(f['outer'], f['holes']).buffer(0.001).contains(Point(x, y))]
-                        return max(c, key=lambda t_: t_[0]) if c else (None, None)
-                    side = 1 if (Hc(sx0 + 0.02, ymid)[0] or -9) > (Hc(sx0 - 0.02, ymid)[0] or -9) else -1
-                    x3 = sx0 + side * cw
-                    z3, hpl = Hc(sx0 + side * 0.02, ymid)
-                    if z3 is None: continue
-                    z3 = Hp(hpl, x3, yw)
-                    Q = np.linalg.solve(np.array([[sx0, yw, 1], [sx0, yv, 1], [x3, yw, 1]], float), np.array([lw, lv, z3], float))
-                    tri = Polygon([(x3, yw), (sx0, yw), (sx0, yv)]).intersection(room)
-                    if tri.is_empty or tri.area < 0.005: continue
-                    newp = []
-                    for pl, piece in pieces:
-                        newp.append((pl, piece.difference(tri) if list(pl) == list(hpl) else piece))
-                    newp.append(([float(Q[0]), float(Q[1]), float(Q[2])], tri))
-                    pieces = newp
+            for bx in next((bay_end[i] for i in rm['ids'] if i in bay_end), []):
+                # as built (site photos 20261219_142104, _142145, _142150): a bay lining stops flush with x = bx (the pilaster side
+                # face); beyond it the main slope runs on, and an upright triangle closes the step between the two
+                sd = 1 if bx > (room.bounds[0] + room.bounds[2]) / 2 else -1          # +1 = east bay, -1 = west bay
+                bay = next(pl for pl, p_ in pieces if pl[0] * sd < 0 and pl[1] == 0 and p_.area > 0.01)
+                beyond = box(bx, -50, 50, 50) if sd > 0 else box(-50, -50, bx, 50)
+                strip = room.intersection(box(min(bx, bx + 0.02 * sd), -50, max(bx, bx + 0.02 * sd), 50))
+                probe = strip.representative_point()
+                main = next(pl for pl, p_ in pieces if pl[0] == 0 and pl[1] != 0 and (pl[1] > 0) == (probe.y < 5))
+                moved = unary_union([p_.intersection(beyond) for pl, p_ in pieces if list(pl) == list(bay)])
+                pieces = [(pl, p_.difference(beyond) if list(pl) == list(bay) else p_) for pl, p_ in pieces]
+                if not moved.is_empty:
+                    pieces.append((main, moved))
+                y0 = strip.bounds[1] if main[1] > 0 else strip.bounds[3]      # the gable-wall end of the cheek
+                top = bay[0] * bx + bay[2] - drop                             # bay lining height on the cheek
+                lo = main[1] * y0 + main[2] - drop                            # main lining height at that end
+                y1 = (top - main[2] + drop) / main[1]                         # where the two meet: the valley reaches the cheek
+                af['wallFills'] = af['wallFills'] + [{'room': rm['ids'][0], 'axis': 'x', 'c': round(bx + sd * (af['board'] + 0.005), 4), 'n': -sd,   # board at bx, facing the bay side
+                                                     'poly': [[y0, lo], [y0, top], [y1, top]]}]
             for pl, piece in pieces:
                 if piece.is_empty or piece.area < 0.01: continue
                 low = piece.intersection(halfplane_le(pl, (0, 0, ceil + drop)))     # plasterboard below 2.80
@@ -635,21 +618,27 @@ def main():
                     if H.is_empty: continue
                     high = H.difference(halfplane_le(f['plane'], (0, 0, ceil + drop)))
                     flats += [poly_json(pp) for pp in parts(high) if pp.area > 0.005]
-            # rising ceiling (owner: 2/8 near the door as high as possible): the flat ceiling piece under the main slope
-            # (the one containing 'seed') is not flat but follows the slope lining like the rest of the slope, so the lining
-            # runs as ONE plane from the north wall down to the flat part (the slope already carries 15 + 15 cm wool)
-            rc = next((af['risingCeiling'][i] for i in rm['ids'] if i in af.get('risingCeiling', {})), None)
-            if rc and flats:
-                seed = Point(*rc['seed'])
-                keep = []
-                for f in flats:
-                    pg = Polygon(f['outer'], f['holes']).buffer(0)
-                    if pg.contains(seed): slopes.append({'plane': rc['plane'], **poly_json(pg)})
-                    else: keep.append(f)
-                flats = keep
+            # raised ceiling (as built, site photo 20261219_142002, 2/8): in `rect` the slope lining runs on above the flat
+            # ceiling up to `top`, then a flat strip at that height; a vertical cheek closes the rect's east side
+            rz = next((af['raisedCeiling'][i] for i in rm['ids'] if i in af.get('raisedCeiling', {})), None)
+            if rz:
+                x0, y0, x1, y1 = rz['rect']
+                zone = box(x0, y0, x1, y1)
+                def cutout(q):
+                    pg = Polygon(q['outer'], q['holes']).buffer(0).difference(zone)
+                    return [poly_json(pp) for pp in parts(pg) if pp.area > 0.005]
+                slopes = [{'plane': q['plane'], **pp} for q in slopes for pp in cutout(q)]
+                flats = [pp for q in flats for pp in cutout(q)]
+                a, b, c = rz['plane']
+                yc = (c - drop - rz['top']) / -b                     # where the slope lining reaches the raised flat part
+                slopes.append({'plane': rz['plane'], **poly_json(box(x0, yc, x1, y1))})
+                flats.append({**poly_json(box(x0, y0, x1, yc)), 'ceil': rz['top']})
+                cover = af['board']
+                af['wallFills'] = af['wallFills'] + [{'room': rm['ids'][0], 'axis': 'x', 'c': x1 + cover + 0.005, 'n': -1,
+                                                     'poly': [[y0, ceil], [y0, rz['top']], [yc, rz['top']], [y1, ceil]]}]
             fin.append({'ids': rm['ids'], 'ceil': ceil, 'slopes': slopes, 'flats': flats})
         # drop roof-slot triangles inside overridden rooms (replaced by the zone-edge steps)
-        ov_rooms = [Polygon(rm['outer'], rm['holes']) for rm in out['levels'][1]['rooms'] if any(i in overrides or i in flatten or i in chamfer for i in rm['ids'])]
+        ov_rooms = [Polygon(rm['outer'], rm['holes']) for rm in out['levels'][1]['rooms'] if any(i in overrides or i in flatten or i in bay_end for i in rm['ids'])]
         keep_steps = [st for st in out['roof']['steps'] if not any(r_.buffer(0.3).intersects(LineString([st['p'][:2], st['p'][2:]])) and r_.buffer(0.3).intersection(LineString([st['p'][:2], st['p'][2:]])).length > 0.2 for r_ in ov_rooms)]
         out['atticFinish'] = {**af, 'rooms': fin, 'steps': keep_steps + extra_steps}
         print(f"[finish] attic ceiling: {sum(len(r['slopes']) for r in fin)} sloped + {sum(len(r['flats']) for r in fin)} flat pieces")

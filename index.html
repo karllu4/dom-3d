@@ -51,56 +51,91 @@
       <button id="ov-attic">Attic</button>
       <button id="ov-facade">Facade</button>
       <button id="ov-base">Strip to base level <kbd>B</kbd></button>
+      <button id="ov-menu">Menu <kbd>Esc</kbd></button>
     </div>
 
     <button id="back" class="only-overview">Back to walking (O)</button>
+    <div id="keys"></div>
 
     <div id="menu">
       <div class="panel">
-        <h1>House walkthrough</h1>
-        <p class="sub">Stage 1 — current build state: plastered walls, raw concrete floors, roof underside without finish.</p>
-        <button id="start" class="primary">Click to walk in</button>
-        <div class="toggles">
-          <button id="t-plan">Plan overlay <kbd>P</kbd></button>
-          <button id="t-roof">Roof <kbd>R</kbd></button>
-          <button id="t-upper">Attic <kbd>U</kbd></button>
-          <button id="t-lights">Lights: floor <kbd>L L</kbd></button>
-          <button id="t-overview">Overview <kbd>O</kbd></button>
-          <button id="t-furniture" class="on">Furniture <kbd>F</kbd></button>
-          <button id="t-site" class="on">Plot &amp; neighbours <kbd>H</kbd></button>
-          <button id="t-clinker">Clinker facing</button>
-          <button id="t-measure">Measure <kbd>T</kbd></button>
-          <button id="t-finish">Attic ceiling: off <kbd>I</kbd></button>
+        <div class="tabs">
+          <button id="tab-house" class="on">House</button>
+          <button id="tab-calc">Cost calculator</button>
         </div>
-        <div class="sun">
-          <label>Month <input id="sun-month" type="range" min="1" max="12" step="1" /></label>
-          <label>Time <input id="sun-hour" type="range" min="5" max="23.5" step="0.25" /></label>
-          <div id="sun-label"></div>
+        <div id="calc-pane" class="hidden">
+          <div class="toggles">
+            <button id="calc-pl" class="on">Polski</button>
+            <button id="calc-en">English</button>
+          </div>
+          <iframe id="calc-frame" title="Cost calculator"></iframe>
         </div>
-        <div class="help">
-          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
-          <span><kbd>Shift</kbd> run</span>
-          <span><kbd>C</kbd> crouch</span>
-          <span><kbd>L</kbd> room light · <kbd>L</kbd><kbd>L</kbd> whole floor</span>
-          <span><kbd>K</kbd> light scene: all / evening / night / off</span>
-          <span><kbd>+</kbd> / <kbd>-</kbd> sun time 30 min later / earlier</span>
-          <span><kbd>Y</kbd> pause / resume the clock (5 real min = 1 h)</span>
-          <span><kbd>E</kbd> open/close door</span>
-          <span><kbd>G</kbd> garage door design</span>
-          <span><kbd>V</kbd> next facade design · <kbd>Shift</kbd><kbd>V</kbd> previous</span><span><kbd>N</kbd> navigation mode: <kbd>1</kbd> front · <kbd>2</kbd> back · <kbd>3</kbd> dining room (terrace) · <kbd>4</kbd> garage side · <kbd>F</kbd> flight (<kbd>Space</kbd> up, left <kbd>Shift</kbd> down; N starts as flying ghost) · <kbd>G</kbd> ghost (pass through everything)</span>
-          <span>mouse — look</span>
-          <span><kbd>M</kbd> minimap</span>
-          <span><kbd>T</kbd> tape measure (click 2 points, cm) · <kbd>0</kbd> to floor · <kbd>1</kbd>–<kbd>4</kbd> to nearest … fourth nearest wall</span>
-          <span><kbd>Esc</kbd> this menu</span>
+        <div id="house-pane">
+        <div class="views">
+          <button id="start" class="primary"><b>Walk</b><span>look around at eye level</span></button>
+          <button id="t-fly"><b>Fly <kbd>N</kbd></b><span>through walls, up and down</span></button>
+          <button id="t-overview"><b>Overview <kbd>O</kbd></b><span>whole house from outside</span></button>
         </div>
-        <h2>Facade design <kbd>V</kbd></h2>
-        <div id="facades" class="toggles"></div>
-        <details id="colours-box">
-          <summary>Colours (change anything after picking a design)</summary>
-          <div id="colours"></div>
-        </details>
-        <h2>Go to room</h2>
+        <h2>Go to</h2>
         <div id="rooms"></div>
+        <details class="fold">
+          <summary>Show / hide</summary>
+          <div class="toggles">
+            <button id="t-furniture" class="on">Furniture <kbd>F</kbd></button>
+            <button id="t-roof">Roof <kbd>R</kbd></button>
+            <button id="t-upper">Attic <kbd>U</kbd></button>
+            <button id="t-finish">Attic ceiling: off <kbd>I</kbd></button>
+            <button id="t-site" class="on">Plot &amp; neighbours <kbd>H</kbd></button>
+            <button id="t-plan">Plan overlay <kbd>P</kbd></button>
+            <button id="t-lights">Lights: floor <kbd>L L</kbd></button>
+            <button id="t-measure">Measure <kbd>T</kbd></button>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>Sun and time</summary>
+          <div class="sun">
+            <label>Month <input id="sun-month" type="range" min="1" max="12" step="1" /></label>
+            <label>Time <input id="sun-hour" type="range" min="5" max="23.5" step="0.25" /></label>
+            <div id="sun-label"></div>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>Facade and colours</summary>
+          <div id="facades" class="toggles"></div>
+          <div class="toggles"><button id="t-clinker">Clinker facing</button></div>
+          <details id="colours-box">
+            <summary>Colours (change anything after picking a design)</summary>
+            <div id="colours"></div>
+          </details>
+        </details>
+        <details class="fold" id="keys-box">
+          <summary>All keyboard shortcuts</summary>
+          <div class="help">
+            <div><h3>Move</h3>
+              <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: move</span>
+              <span><kbd>Shift</kbd> run · <kbd>C</kbd> crouch</span>
+              <span><kbd>N</kbd> fly on / off</span>
+              <span>flying: <kbd>Space</kbd> up · left <kbd>Shift</kbd> down</span>
+              <span><kbd>O</kbd> overview on / off</span>
+              <span><kbd>1</kbd> front · <kbd>2</kbd> garden · <kbd>3</kbd> terrace · <kbd>4</kbd> garage side</span>
+              <span><kbd>M</kbd> minimap · <kbd>Esc</kbd> menu</span></div>
+            <div><h3>House</h3>
+              <span><kbd>E</kbd> open / close door</span>
+              <span><kbd>L</kbd> room light · <kbd>L</kbd><kbd>L</kbd> whole floor</span>
+              <span><kbd>K</kbd> light scene of the room</span>
+              <span><kbd>G</kbd> garage door design</span>
+              <span><kbd>V</kbd> next facade · <kbd>Shift</kbd><kbd>V</kbd> previous</span>
+              <span><kbd>+</kbd> / <kbd>-</kbd> time 30 min · <kbd>Y</kbd> pause clock</span>
+              <span><kbd>Q</kbd> picture quality: photo / fast</span></div>
+            <div><h3>Measure</h3>
+              <span><kbd>T</kbd> start, click 2 points · <kbd>Esc</kbd> or <kbd>T</kbd> finish</span>
+              <span><kbd>0</kbd> to floor · <kbd>1</kbd>–<kbd>4</kbd> to nearest … 4th wall</span>
+              <span><kbd>N</kbd> snap on / off</span>
+              <span>flying: click marks a point (coordinates)</span>
+              <span>right-click or <kbd>Z</kbd> remove last · <kbd>X</kbd> remove all</span></div>
+          </div>
+        </details>
+        </div>
       </div>
     </div>
 

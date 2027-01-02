@@ -121,15 +121,15 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
   };
   const atticFloors = (h.lighting ?? []).filter((l) => l.level !== 'parter');
   const atticRooms = h.levels.filter((lv) => lv.id !== 'parter').flatMap((lv) => lv.rooms);
-  // rising ceiling (e.g. 2/8): inside that room the finished ceiling follows its plane wherever that is higher than the flat ceiling
-  const rising = Object.entries(af?.risingCeiling ?? {}).flatMap(([rid, rc]) => {
-    const room = atticRooms.find((r) => r.labels.some((l) => l.id === rid));
-    return room ? [{ room, plane: rc.plane }] : [];
-  });
+  // raised ceiling (2/8): inside its rectangle the finished ceiling follows the slope above the flat ceiling, up to `top`
+  const raised = Object.values(af?.raisedCeiling ?? {});
+  const ownRooms = new Map((af?.rooms ?? []).map((r) => [r, atticRooms.filter((room) => room.labels.some((l) => r.ids.includes(l.id)))]));
   const finCeil = (x: number, y: number, floor: number, roofUnder: number) => {
-    const flat = floor + (af?.ceilingHeight ?? 2.8);
-    const q = rising.find((c) => pointInPoly(x, y, c.room));
-    const top = q ? Math.max(flat, q.plane[0] * x + q.plane[1] * y + q.plane[2] - dropV) : flat;
+    // a room may carry its own flat height (as built 2.90 in 2/2 and 2/5)
+    const own = af?.rooms.find((r) => ownRooms.get(r)?.some((room) => pointInPoly(x, y, room)));
+    const flat = own ? own.ceil : floor + (af?.ceilingHeight ?? 2.8);
+    const q = raised.find(({ rect: [x0, y0, x1, y1] }) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+    const top = q ? Math.min(q.top, Math.max(flat, q.plane[0] * x + q.plane[1] * y + q.plane[2] - dropV)) : flat;
     return Math.min(top, roofUnder - dropV);
   };
   const atticFloorAt = (x: number, y: number) => {
@@ -524,13 +524,15 @@ export function buildLighting(h: HouseJ, levels: Record<string, THREE.Group>): R
     }
 
     // --- attic cove: hidden LED line along the edge of the flat ceiling (indirect glow)
+    // cove strips sit just under the room's own flat ceiling (2.90 in 2/2 and 2/5)
+    const coveCeil = af?.rooms.find((r) => r.ids.includes(L.id))?.ceil ?? L.floorZ + (af?.ceilingHeight ?? 2.8);
     for (const line of L.cove) {
-      const z = L.floorZ + (af?.ceilingHeight ?? 2.8) - 0.02;
+      const z = coveCeil - 0.02;
       for (let i = 0; i < line.length - 1; i++) {
         g.add(strip(new THREE.Vector3(line[i][0], z, line[i][1]), new THREE.Vector3(line[i + 1][0], z, line[i + 1][1]), glowOf('accent'), 0.02, 0.01));
       }
     }
-    if (L.cove.length) addLight(L.center[0], L.center[1], L.floorZ + (af?.ceilingHeight ?? 2.8) - 0.3, 2 + 0.15 * L.area, 'accent');
+    if (L.cove.length) addLight(L.center[0], L.center[1], coveCeil - 0.3, 2 + 0.15 * L.area, 'accent');
 
     out.push({ id: L.id, level: L.level, lights, glows: [...(Object.values(glows) as THREE.MeshStandardMaterial[]), ...extraGlows], on: false, scene: 'off' });
   }

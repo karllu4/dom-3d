@@ -66,6 +66,14 @@ kbd {
 #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 10, 9, 0.35); padding: 16px; }
 #menu.hidden { display: none; }
 .panel { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; border-radius: 16px; background: var(--panel); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.panel.wide { width: min(1200px, 100%); height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 650; }
+.tabs button.on { color: inherit; border-bottom-color: var(--accent); }
+#calc-pane { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#calc-pane .toggles { margin-top: 0; }
+#calc-frame { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+#house-pane.hidden, #calc-pane.hidden { display: none; }
 .panel h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.01em; }
 .panel h2 { margin: 22px 0 6px; font-size: 15px; }
 .panel h3 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
@@ -78,7 +86,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .toggles .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 3px; border: 1px solid rgba(0,0,0,.3); vertical-align: -1px; }
 .toggles .sw:last-of-type { margin-right: 7px; }
 .toggles button.on kbd { background: transparent; color: inherit; border-color: currentColor; }
-.help { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.help { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 20px; color: var(--muted); font-size: 13px; }
+.help span { display: block; margin: 4px 0; }
 .room-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .room-buttons button { text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
 .room-buttons button:hover { border-color: var(--accent); }
@@ -173,3 +182,31 @@ body.menu-open #sim-time { display: none; }
 
 #picks { position: fixed; left: 12px; bottom: 12px; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(20,22,26,.82); color: #fff; font: 12px/1.45 ui-monospace, monospace; border-radius: 8px; white-space: pre-wrap; pointer-events: none; z-index: 20; }
 #picks.hidden { display: none; }
+
+/* menu: three ways to look at the house, then places, then folded settings */
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.views button { width: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); text-align: left; font-size: 14px; font-weight: 400; }
+.views button b { display: block; font-size: 17px; }
+.views button span { font-size: 13px; opacity: .85; }
+.views button:hover { border-color: var(--accent); }
+.views button.primary { background: var(--accent); border-color: var(--accent); }
+.views button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold { border-top: 1px solid var(--line); }
+#rooms + .fold { margin-top: 18px; }
+.fold > summary { padding: 10px 0; cursor: pointer; font-weight: 650; }
+.fold[open] { padding-bottom: 14px; }
+.fold > .toggles:first-of-type, .fold > .sun { margin-top: 0; }
+
+/* keys for the current view */
+#keys { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; gap: 4px 14px; padding: 7px 14px; border-radius: 10px; background: var(--hud); color: var(--hud-ink); font-size: 13px; white-space: nowrap; pointer-events: none; }
+#keys kbd { background: rgba(255,255,255,.14); color: inherit; border-color: rgba(255,255,255,.35); }
+#toast { bottom: 64px; }
+#picks { bottom: 64px; }
+body.menu-open #keys, body.menu-open #ov-tools, body.menu-open #back, body.touch:not(.overview) #keys { display: none; }
+@media (max-width: 1080px) { body:not(.overview) #keys { left: 16px; right: 272px; transform: none; flex-wrap: wrap; } }
+@media (max-width: 600px) { body:not(.overview) #keys { right: 190px; } body.overview #keys { max-width: calc(100vw - 16px); width: max-content; flex-wrap: wrap; justify-content: center; } }
+/* overview: clock and Back on the first row, layer buttons below them */
+body.overview #ov-tools { top: calc(76px + env(safe-area-inset-top)); }
+body.touch.overview #sim-time { left: calc(8px + env(safe-area-inset-left)); transform: none; }
+body.touch #ov-tools kbd, body.touch .views kbd, body.touch .toggles kbd, body.touch #rooms kbd{ display: none; }
+#rooms .outside { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }

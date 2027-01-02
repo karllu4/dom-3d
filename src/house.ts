@@ -204,6 +204,18 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
       levels['poddasze'].add(m);
     }
   }
+  // underfloor-heating manifold cabinets: flush frame and door, painted like the wall so they blend in
+  for (const c of h.manifolds ?? []) {
+    const [x, y] = c.at, z = c.z, y0 = y - c.w / 2, y1 = y + c.w / 2, F = 0.035, gap = 0.004;
+    const slab = (a: number, z0: number, b: number, z1: number, t: number) =>
+      levels[c.level].add(box(Math.min(x, x + c.dir * t), a, z0, Math.max(x, x + c.dir * t), b, z1, mats.plaster));
+    slab(y0, z, y1, z + F, 0.012);                                        // frame: bottom, top, sides
+    slab(y0, z + c.h - F, y1, z + c.h, 0.012);
+    slab(y0, z + F, y0 + F, z + c.h - F, 0.012);
+    slab(y1 - F, z + F, y1, z + c.h - F, 0.012);
+    slab(y0 + F + gap, z + F + gap, y1 - F - gap, z + c.h - F - gap, 0.009);   // door, a shadow gap round it
+    slab(y0 + F, z + F, y1 - F, z + c.h - F, 0.002);                       // back of the gap
+  }
   // timber posts with head pieces (S2/S3 in 2/8)
   for (const p of h.timberPosts?.posts ?? []) {
     const [x, y] = p.at, s2 = p.size / 2;
@@ -297,103 +309,14 @@ export function buildHouse(h: HouseJ, mats: Materials): HouseScene {
       }
       for (const fp of r.flats) {
         // 30 cm wool lying on the ceiling (top and bottom only: its sides are against the walls)
-        wool.add(mesh(flatGeometry(fp, r.ceil + af.woolFlat, true), woolM, false));
-        wool.add(mesh(flatGeometry(fp, r.ceil + af.board, false), woolM, false));
-        board.add(mesh(flatGeometry(fp, r.ceil, false), boardM));
+        const z = fp.ceil ?? r.ceil;                         // a raised flat strip has its own height
+        wool.add(mesh(flatGeometry(fp, z + af.woolFlat, true), woolM, false));
+        wool.add(mesh(flatGeometry(fp, z + af.board, false), woolM, false));
+        board.add(mesh(flatGeometry(fp, z, false), boardM));
       }
     }
     // loft ladder in the ceiling of 2/7 (opens with E, climbable): part of the finished ceiling layer
     if (h.loftHatch) doors.push(new LoftLadder(board, h.loftHatch, mats, world));
-    // insulation tunnel round the steel ridge beam where it hangs below the rising ceiling (north end of 2/8)
-    const bt = af.beamTunnel, rcPlane = Object.values(af.risingCeiling ?? {})[0]?.plane;
-    const tb = bt ? h.steel?.roofBeams?.[bt.beam] : undefined;
-    if (bt && tb && rcPlane) {
-      const rp: [number, number, number] = [rcPlane[0], rcPlane[1], rcPlane[2] - (af.woolUnder + af.board) * s];   // slope lining face
-      const xc = tb.p[0], [pa, pb, pc] = tb.planes[0];
-      const cover = af.woolUnder + af.board;
-      const zBeam = pa * xc + pb * tb.p[1] + pc;                  // underside of the steel beam (horizontal along the ridge)
-      // the tunnel's underside is the flat ceiling level of its room, so the tunnel hangs from the rising lining down to the flat ceiling
-      // and then continues in the same plane: one block, no end face or step along the beam
-      const tRoom = af.rooms.find((r) => r.ids.includes(Object.keys(af.risingCeiling ?? {})[0]));
-      const zb = (tRoom ? tRoom.ceil : zBeam - cover) + 0.003;
-      const [xL, xR] = bt.xRange ?? [xc - (tb.width / 2 + cover), xc + (tb.width / 2 + cover)];   // block width: by default just the beam, or the given span
-      const ceilAt = (y: number) => rp[0] * xc + rp[1] * y + rp[2];
-      // the tunnel is a true cuboid: it runs from the wall to where the lining face has risen to the beam's underside, i.e. until the
-      // beam no longer hangs below the lining, and ends in a vertical rectangular end face (not a tapering point where steel could peek out)
-      // ONE block: a cuboid-like box as wide as the notch in the lining (so it also swallows the step walls there), hanging from the
-      // rising lining down to the flat ceiling level; it ends exactly where the lining face comes down to that level (no end face, no step)
-      const y0 = bt.yWall;
-      const yE = (rp[0] * xc + rp[2] - zb) / -rp[1];
-      const capTop = zb;
-      if (yE > y0 && ceilAt(y0) > zb) {
-        const V = (x: number, z: number, y: number) => new THREE.Vector3(x, z, y);
-        const mid = V((xL + xR) / 2, (zb + ceilAt(y0)) / 2, (y0 + yE) / 2);
-        const build = (inset: number, zbot: number, yEnd: number, grp: THREE.Group, mat: THREE.Material, shadow: boolean, extra = 0) => {
-          const pos: number[] = [], uv: number[] = [];
-          const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
-            const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-            const cen = a.clone().add(b).add(c).divideScalar(3);
-            if (n.dot(cen.sub(mid)) < 0) [b, c] = [c, b];
-            for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); uv.push(v.x + v.z, v.y); }
-          };
-          const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => { tri(a, b, c); tri(a, c, d); };
-          const xl = xL + inset, xr = xR - inset;
-          const top0 = ceilAt(y0) + extra, topE = capTop + extra;       // extra: the wool reaches up into the lining layers (no sliver at the join)
-          for (const sx of [xl, xr]) quad(V(sx, zbot, y0), V(sx, zbot, yEnd), V(sx, topE, yEnd), V(sx, top0, y0));   // sides
-          quad(V(xl, zbot, y0), V(xr, zbot, y0), V(xr, zbot, yEnd), V(xl, zbot, yEnd));                                  // underside
-          quad(V(xl, zbot, yEnd), V(xr, zbot, yEnd), V(xr, topE, yEnd), V(xl, topE, yEnd));                              // end face
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-          g.computeVertexNormals();
-          grp.add(mesh(g, mat, shadow));
-        };
-        build(0, zb, yE, board, boardM, true);
-        build(af.board, zb + af.board, yE - af.board, wool, woolM, false, 0.08);
-      }
-    }
-    // step walls: where the rising lining (2/8) meets the flat ceiling beside it, the lining stands higher than the flat ceiling, so a
-    // vertical wool + plasterboard wall closes the step (otherwise the room is open into the roof void and the steel beam shows through)
-    for (const [rid, rc] of Object.entries(af.risingCeiling ?? {})) {
-      const room = af.rooms.find((r) => r.ids.includes(rid));
-      if (!room) continue;
-      const dropS = (af.woolUnder + af.board) * s;
-      const hFace = (x: number, y: number) => rc.plane[0] * x + rc.plane[1] * y + rc.plane[2] - dropS;
-      for (const sp of room.slopes) {
-        if (sp.plane.some((c, i) => Math.abs(c - rc.plane[i]) > 1e-6) || !pointInPoly(rc.seed[0], rc.seed[1], sp)) continue;
-        const ring = sp.outer;
-        for (let i = 0; i < ring.length; i++) {
-          const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
-          const L = Math.hypot(bx - ax, by - ay);
-          if (L < 0.05) continue;
-          const mx = (ax + bx) / 2, my = (ay + by) / 2;
-          let nx = -(by - ay) / L, ny = (bx - ax) / L;
-          if (pointInPoly(mx + nx * 0.03, my + ny * 0.03, sp)) { nx = -nx; ny = -ny; }   // outward from the lining piece
-          if (!room.flats.some((fp) => pointInPoly(mx + nx * 0.03, my + ny * 0.03, fp))) continue;   // only edges that meet the flat ceiling
-          const za = Math.max(room.ceil, hFace(ax, ay)), zb2 = Math.max(room.ceil, hFace(bx, by));
-          if (Math.max(za, zb2) - room.ceil < 0.01) continue;
-          const wall = (off: number, z0: number, up: number, grp: THREE.Group, mat: THREE.Material, shadow: boolean) => {
-            const A = new THREE.Vector3(ax - nx * off, z0, ay - ny * off), B = new THREE.Vector3(bx - nx * off, z0, by - ny * off);
-            const At = new THREE.Vector3(A.x, za + up, A.z), Bt = new THREE.Vector3(B.x, zb2 + up, B.z);
-            const ref = new THREE.Vector3(nx, 0, ny);
-            const pos: number[] = [];
-            const tri = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3) => {
-              const n = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p2, p0));
-              if (n.dot(ref) < 0) [p1, p2] = [p2, p1];
-              for (const v of [p0, p1, p2]) pos.push(v.x, v.y, v.z);
-            };
-            tri(A, B, Bt); tri(A, Bt, At);
-            const g = new THREE.BufferGeometry();
-            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-            g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, (_, k) => [pos[k * 3] + pos[k * 3 + 2], pos[k * 3 + 1]]).flat(), 2));
-            g.computeVertexNormals();
-            grp.add(mesh(g, mat, shadow));
-          };
-          wall(0, room.ceil, 0.01, board, boardM, true);                       // room side: board down to the flat ceiling
-          wall(af.board, room.ceil + af.board, 0.14, wool, woolM, false);              // wool behind it, reaching up into the lining layers
-        }
-      }
-    }
     // bare wall triangles left beside the lining: fill with wool + plasterboard panels flush on the wall (config atticFinish.wallFills)
     for (const wf of af.wallFills ?? []) {
       const panel = (off: number, mat: THREE.Material, grp: THREE.Group, shadow: boolean) => {

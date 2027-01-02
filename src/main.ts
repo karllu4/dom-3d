@@ -227,7 +227,43 @@ async function main() {
   };
   new MutationObserver(() => document.body.classList.toggle('menu-open', !menu.classList.contains('hidden'))).observe(menu, { attributes: true, attributeFilter: ['class'] });
   document.body.classList.add('menu-open');
+  // menu tabs: the house controls, or the cost calculator (public/docs) in a frame
+  const calcFrame = $('calc-frame') as HTMLIFrameElement;
+  const showCalc = (on: boolean) => {
+    $('house-pane').classList.toggle('hidden', on); $('calc-pane').classList.toggle('hidden', !on);
+    $('tab-house').classList.toggle('on', !on); $('tab-calc').classList.toggle('on', on);
+    menu.querySelector('.panel')!.classList.toggle('wide', on);
+    if (on && !calcFrame.getAttribute('src')) calcFrame.src = 'docs/kalkulator-domu.html';
+  };
+  const calcLang = (en: boolean) => {
+    $('calc-en').classList.toggle('on', en); $('calc-pl').classList.toggle('on', !en);
+    calcFrame.src = en ? 'docs/house-calculator.html' : 'docs/kalkulator-domu.html';
+  };
+  $('tab-house').onclick = () => showCalc(false);
+  $('tab-calc').onclick = () => showCalc(true);
+  $('calc-pl').onclick = () => calcLang(false);
+  $('calc-en').onclick = () => calcLang(true);
+  // source links open in a new browser tab, so they don't replace the calculator inside the frame
+  calcFrame.onload = () => calcFrame.contentDocument?.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest('a');
+    if (a && a.origin !== location.origin) { a.target = '_blank'; a.rel = 'noopener'; }
+  });
   const roomList = $('rooms');
+  // viewpoints outside the house: menu buttons and keys 1-4 (walking or flying)
+  const VIEWPOINTS: [string, number, number, number][] = [   // name, plan x, plan y, yaw
+    ['Front', 7.5, 22, 0], ['Garden', 7.5, -14, 180], ['Terrace side', -6.5, 5.1, 90], ['Garage side', 26, 11, -90]];
+  const goOutside = (i: number) => { const [name, x, y, yaw] = VIEWPOINTS[i]; player.teleport(x, y, -0.32, yaw); showToast(name, 1800); };
+  {
+    const h = document.createElement('h3'); h.textContent = 'Outside';
+    const wrap = document.createElement('div'); wrap.className = 'room-buttons outside';
+    VIEWPOINTS.forEach(([name], i) => {
+      const b = document.createElement('button');
+      b.innerHTML = `${name} <span><kbd>${i + 1}</kbd></span>`;
+      b.onclick = () => { if (overview) toggleOverview(); goOutside(i); walkIn(); };
+      wrap.appendChild(b);
+    });
+    roomList.append(h, wrap);
+  }
   for (const lv of house.levels) {
     const h = document.createElement('h3');
     h.textContent = lv.name;
@@ -239,6 +275,7 @@ async function main() {
       b.innerHTML = `<b>${l.id}</b> ${l.name} <span>${l.area.toFixed(2)} m²</span>`;
       b.onclick = () => {
         if (overview) toggleOverview();
+        setFlying(false);
         player.teleport(l.at[0], l.at[1], r.floorZ + 0.05);
         walkIn();
       };
@@ -263,7 +300,7 @@ async function main() {
     const b = $('t-finish');
     b.innerHTML = `Attic ceiling: ${['off', 'insulation', 'finished'][m]} <kbd>I</kbd>`;
     b.classList.toggle('on', m > 0);
-    if (!quiet) showToast(['Attic ceiling layer off (current state)', 'Attic: 15 cm wool between rafters + 15 cm under, 30 cm on the ceiling', 'Attic: double plasterboard, flat ceiling 2.80 m (2/8: rising towards the door, 30 cm wool)'][m], 3000);
+    if (!quiet) showToast(['Attic ceiling layer off (current state)', 'Attic: 15 cm wool between rafters + 15 cm under, 30 cm on the ceiling', 'Attic: double plasterboard, flat ceiling 2.80 m (2/8: sloping up to a 3.34 m strip at the south wall)'][m], 3000);
   };
   const setPlan = (v: boolean) => {
     state.plan = v;
@@ -285,17 +322,21 @@ async function main() {
   const tape = new TapeMeasure(scene, camera, hs.root, $('hud'));
   let snap = true;
   const tapeStatus = () => {
-    $('measure-status').textContent = tape.active ? `Measure · click 2 points · 0 floor · 1-4 nearest…4th nearest wall · snap ${snap ? 'on' : 'off'} (N) · Z undo · X clear · T exit` : '';
+    $('measure-status').textContent = tape.active ? `Measuring · snap to corners ${snap ? 'on' : 'off'} (N)` : '';
     $('measure-status').classList.toggle('hidden', !tape.active);
   };
-  const toggleTape = () => { tape.toggle(); $('t-measure').classList.toggle('on', tape.active); tapeStatus(); };
+  const toggleTape = (on = !tape.active) => {
+    if (on === tape.active) return;
+    tape.toggle(on); $('t-measure').classList.toggle('on', on); tapeStatus(); updateKeys();
+    if (!on) toast(tape.count ? 'Measuring finished · X removes the measurements' : 'Measuring finished');
+  };
   document.addEventListener('mousedown', (e) => {
     if (e.button === 0 && tape.active && player.controls.isLocked && !overview) {
       const d = tape.click();
       if (d !== null) toast(`Distance: ${(d * 100).toFixed(1)} cm`);
     }
   });
-  // ---------- navigation mode: click a point (crosshair) to read its coordinates; "P1 x y z · mesh" list stays on screen to quote back
+  // ---------- flying: click a point (crosshair) to read its coordinates; "P1 x y z · mesh" list stays on screen to quote back
   const picks: { p: THREE.Vector3; what: string }[] = [];
   const pickGroup = new THREE.Group();
   scene.add(pickGroup);
@@ -303,7 +344,7 @@ async function main() {
   const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const renderPicks = () => {
     const el = $('picks');
-    el.textContent = picks.length ? 'Picked points (plan x, plan y, height z in m) — Z undo · X clear\n' + picks.map((q, i) => `P${i + 1}  x ${q.p.x.toFixed(2)}  y ${q.p.z.toFixed(2)}  z ${q.p.y.toFixed(2)}  · ${q.what}`).join('\n') : '';
+    el.textContent = picks.length ? 'Marked points (plan x, plan y, height z in m) — right-click: remove last · X: remove all\n' + picks.map((q, i) => `P${i + 1}  x ${q.p.x.toFixed(2)}  y ${q.p.z.toFixed(2)}  z ${q.p.y.toFixed(2)}  · ${q.what}`).join('\n') : '';
     el.classList.toggle('hidden', !picks.length);
     while (pickGroup.children.length) pickGroup.remove(pickGroup.children[0]);
     picks.forEach((q) => {
@@ -312,7 +353,7 @@ async function main() {
     });
   };
   document.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || !navMode || tape.active || !player.controls.isLocked || overview) return;
+    if (e.button !== 0 || !player.fly || tape.active || !player.controls.isLocked || overview) return;
     pickRay.setFromCamera(new THREE.Vector2(0, 0), camera);
     const hit = pickRay.intersectObjects(scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && shown(h.object) && h.object.parent !== pickGroup && !(h.object as THREE.Mesh).geometry.type.startsWith('Sphere'));
     if (!hit) { showToast('No surface at the crosshair'); return; }
@@ -326,10 +367,23 @@ async function main() {
     navigator.clipboard?.writeText(picks.map((r, i) => `P${i + 1}: x ${r.p.x.toFixed(2)}, y ${r.p.z.toFixed(2)}, z ${r.p.y.toFixed(2)} · ${r.what}`).join('\n')).catch(() => {});
     showToast(text + '  (all picks copied to the clipboard)', 4000);
   });
+  // right-click / Z / Backspace: remove the last mark, X: remove all (walking or flying; the overview keeps right-drag for moving)
+  const removeLastMark = () => {
+    if (tape.active || !picks.length) {
+      if (!tape.active && !tape.count) return;
+      if (tape.active && tape.empty) toggleTape(false);       // nothing left to undo: finish measuring
+      else tape.undo();
+      return;
+    }
+    picks.pop(); renderPicks();
+    showToast(picks.length ? `Point removed, ${picks.length} left` : 'Last point removed', 1500);
+  };
+  document.addEventListener('mousedown', (e) => { if (e.button === 2 && player.controls.isLocked && !overview) removeLastMark(); });
+  document.addEventListener('contextmenu', (e) => { if (player.controls.isLocked) e.preventDefault(); });
   addEventListener('keydown', (e) => {
-    if (!navMode || tape.active) return;
-    if (e.code === 'KeyX') { picks.length = 0; renderPicks(); }
-    if (e.code === 'KeyZ') { picks.pop(); renderPicks(); }
+    if (overview) return;
+    if (e.code === 'KeyZ' || e.code === 'Backspace') removeLastMark();
+    if (e.code === 'KeyX' && !tape.active && picks.length) { picks.length = 0; renderPicks(); showToast('All points removed', 1500); }
   });
   const toggleRoomLight = () => {
     const { label } = roomAt(house, player.pos.x, player.pos.y, player.feet);
@@ -379,14 +433,35 @@ async function main() {
     syncOverviewTools();
     for (const [k, v] of Object.entries(state)) $(`t-${k}`)?.classList.toggle('on', v);
     $('t-overview').classList.toggle('on', overview);
+    $('t-fly').classList.toggle('on', player.fly);
+    updateKeys();
+  };
+  // one line at the bottom of the screen: only the keys that matter in the current view
+  const updateKeys = () => {
+    const k = (keys: string, what: string) => `<span>${keys.split(' ').map((c) => `<kbd>${c}</kbd>`).join('')} ${what}</span>`;
+    $('keys').innerHTML = overview
+      ? (isTouch ? '<span>Drag: rotate</span><span>Pinch: zoom</span><span>Double tap a floor: walk there</span>'
+        : '<span>Drag: rotate</span><span>Wheel: zoom</span><span>Right drag: move</span><span><b>Double-click a floor: walk there</b></span>')
+      : !document.pointerLockElement ? '<span><b>Click the view to continue</b></span>'
+      : tape.active ? '<span><b>Click</b> mark a point</span><span><b>Right-click</b> undo</span>' + k('0', 'to floor') + k('1 2 3 4', 'to wall') + k('X', 'remove all') + k('Esc', '<b>finish</b>')
+      : player.fly ? k('W A S D', 'fly') + k('Space', 'up') + k('Shift', 'down') + k('N', 'land') + k('O', 'overview') + k('Esc', 'menu')
+      : k('W A S D', 'walk') + k('Shift', 'run') + k('E', 'door') + k('L', 'light') + k('N', 'fly') + k('O', 'overview') + k('Esc', 'menu');
+  };
+  /** flying always passes through walls; switching it off lands you on the floor below */
+  const setFlying = (on: boolean) => {
+    if (on === player.fly) return;
+    if (on) player.setGhost(true); else { player.setFly(false); player.teleport(player.pos.x, player.pos.y, player.feet); }
+    syncToggles();
   };
 
   function toggleOverview() {
     overview = !overview;
     if (overview) {
+      toggleTape(false);
       saved = { pos: camera.position.clone(), quat: camera.quaternion.clone() };
       player.controls.unlock();
       camera.position.set(-5, 13, 21);
+      menu.classList.add('hidden');
       orbit.enabled = true;
       orbit.update();
       setRoof(false);
@@ -418,16 +493,39 @@ async function main() {
       $('t-site').classList.toggle('on', g.visible);
     },
   };
-  $('t-measure').onclick = () => toggleTape();
+  // overview: double-click a floor (or the ground) to stand there
+  const walkToPoint = (e: MouseEvent) => {
+    if (!overview) return;
+    pickRay.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+    const hit = pickRay.intersectObjects(scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && shown(h.object));
+    const z = hit ? hs.world.floorBelow(hit.point.x, hit.point.z, hit.point.y + 0.05, true) : null;
+    if (!hit || z === null) { showToast('Double-click a floor or the ground'); return; }
+    const p = { x: hit.point.x, y: hit.point.z };
+    hs.world.resolve(p, 0.25, z, 1.85);                    // not inside a wall or a wardrobe
+    toggleOverview(); setFlying(false);
+    player.teleport(p.x, p.y, z);
+    walkIn();
+  };
+  if (!isTouch) renderer.domElement.addEventListener('dblclick', walkToPoint);
+  else {                                                   // phones do not reliably send dblclick
+    let last = { t: 0, x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const near = e.timeStamp - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 25;
+      last = { t: near ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+      if (near) walkToPoint(e);
+    });
+  }
+  $('ov-menu').onclick = () => menu.classList.remove('hidden');
+  $('t-measure').onclick = () => { if (overview) toggleOverview(); toggleTape(); if (tape.active) walkIn(); };
   $('ov-roof').onclick = () => { setRoof(!state.roof); syncToggles(); };
   $('ov-attic').onclick = () => { setUpper(!state.upper); syncToggles(); };
   $('ov-base').onclick = stripToBase;
   for (const k of Object.keys(actions)) $(`t-${k}`).onclick = () => { actions[k](); syncToggles(); };
-  let navMode = false;
   addEventListener('keydown', (e) => {
     const map: Record<string, string> = { KeyP: 'plan', KeyR: 'roof', KeyU: 'upper', KeyO: 'overview', KeyI: 'finish', KeyF: 'furniture', KeyH: 'site' };
     const a = map[e.code];
-    if (navMode && e.code === 'KeyF') { /* flight, handled below */ } else if (a) { actions[a](); syncToggles(); }
+    if (e.code === 'Escape' && overview) menu.classList.toggle('hidden');
+    if (a) { actions[a](); syncToggles(); }
     if (e.code === 'KeyM') $('minimap').classList.toggle('hidden');
     if (e.code === 'KeyB' && overview) stripToBase();
     if ((e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') && !e.repeat) stepTime(0.5);
@@ -438,22 +536,14 @@ async function main() {
       quality.high = !quality.high;
       showToast(quality.high ? 'Quality: photo (ambient occlusion, AgX)' : 'Quality: fast', 2000);
     }
-    if (e.code === 'KeyT' && !e.repeat) toggleTape();
+    if (e.code === 'KeyT' && !e.repeat && !overview) toggleTape();
     if (tape.active && e.code === 'KeyN') { snap = !snap; tapeStatus(); }
     else if (e.code === 'KeyN' && !e.repeat && !overview) {
-      navMode = !navMode;
-      if (navMode) player.setGhost(true); else { player.setFly(false); player.teleport(player.pos.x, player.pos.y, player.feet); }   // nav starts as a flying ghost; leaving lands you
-      showToast(navMode ? 'Navigation (flying ghost): 1 front · 2 back · 3 dining room · 4 garage side · Space up · left Shift down · F flight · G ghost · click = read point · N exit' : 'Navigation off', 5000);
+      setFlying(!player.fly);
+      showToast(player.fly ? 'Flying: walls do not stop you' : 'Walking', 2000);
     }
-    if (navMode && !tape.active && !e.repeat && !overview) {
-      const sides: Record<string, [number, number, number, string]> = {
-        Digit1: [7.5, 22, 0, 'front (entrance + garage)'], Digit2: [7.5, -14, 180, 'back (garden)'],
-        Digit3: [-6.5, 5.1, 90, 'dining room (west side)'], Digit4: [26, 11, -90, 'garage side'] };
-      const sd = sides[e.code.replace('Numpad', 'Digit')];
-      if (sd) { player.teleport(sd[0], sd[1], -0.32, sd[2]); showToast(`View: ${sd[3]}`, 1800); }
-      if (e.code === 'KeyF') { player.setFly(!player.fly); showToast(player.fly ? 'Flight on · Space up · left Shift down' : 'Flight off', 2500); }
-      if (e.code === 'KeyG') { player.setGhost(!player.ghost); showToast(player.ghost ? 'Ghost mode on: walls, floors and roof no longer block you (flight is on)' : 'Ghost mode off', 2800); }
-    }
+    const vp = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    if (vp && !tape.active && !e.repeat && !overview) goOutside(+vp[1] - 1);
     if (tape.active && !e.repeat && /^(Digit|Numpad)[0-4]$/.test(e.code)) {
       // from the selected point (first click, else the crosshair): 0 = floor, 1 = nearest wall, 2..4 = second..fourth nearest wall
       const n = e.code.slice(-1);
@@ -462,10 +552,9 @@ async function main() {
       const lf = n === '0' ? tape.lastFloor : undefined;
       toast(d === null ? `No ${what} found` : `To ${what}: ${(d * 100).toFixed(1)} cm` + (lf ? ` (floor +${lf.floor.toFixed(2)} m under x ${lf.x.toFixed(2)} y ${lf.y.toFixed(2)} z ${lf.z.toFixed(2)})` : ''));
     }
-    if (tape.active && (e.code === 'KeyZ' || e.code === 'Backspace')) tape.undo();
     if (e.code === 'KeyX' && tape.count) { tape.clear(); toast('Measurements cleared'); }
     if (e.code === 'KeyE' && !overview) nearestDoor()?.toggle();
-    if (e.code === 'KeyG' && hs.garage && !navMode) {
+    if (e.code === 'KeyG' && hs.garage) {
       hs.garage.setVariant(hs.garage.variant + 1);
       showToast(`Garage door: ${hs.garage.label}`, 3500);
     }
@@ -590,12 +679,23 @@ async function main() {
 
   $('start').onclick = () => {
     if (overview) toggleOverview();
+    setFlying(false);
     walkIn();
   };
-  player.controls.addEventListener('lock', () => { menu.classList.add('hidden'); });
-  player.controls.addEventListener('unlock', () => { if (!overview) menu.classList.remove('hidden'); });
+  $('t-fly').onclick = () => { if (overview) toggleOverview(); setFlying(true); walkIn(); };
+  player.controls.addEventListener('lock', () => { menu.classList.add('hidden'); updateKeys(); });
+  player.controls.addEventListener('unlock', () => {
+    // Esc while measuring only finishes measuring (the next Esc opens the menu); switching to another window keeps it on
+    if (tape.active && !overview && document.hasFocus()) toggleTape(false);
+    else if (!overview) menu.classList.remove('hidden');
+    updateKeys();
+  });
+  // Esc again before clicking back into the view: the menu
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !overview && !isTouch && !document.pointerLockElement && performance.now() - unlockedAt > 300) menu.classList.remove('hidden'); });
+  let unlockedAt = 0;
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) unlockedAt = performance.now(); });
   renderer.domElement.addEventListener('click', () => { if (!isTouch && !overview && !player.controls.isLocked) player.controls.lock(); });
-  $('back').onclick = () => toggleOverview();
+  $('back').onclick = () => { toggleOverview(); walkIn(); };
 
   // handle for automated screenshots / debugging from the console
   Object.assign(window, { dom3d: { setFacade, setLook: (patch: Partial<Look>) => { look = { ...look, ...patch, styleId: 'custom' }; applyLook(); }, player, camera, actions, house, world: hs.world, scene, renderer, menu, doors: hs.doors, roomLights, setLight, pressL, tape, quality } });
@@ -621,8 +721,10 @@ async function main() {
   };
 
   if (isTouch) {
-    $('start').textContent = 'Tap to walk in';
+    $('t-fly').style.display = 'none';                     // flying needs up / down keys
+    $('back').textContent = 'Back';
     $('t-measure').style.display = 'none';
+    document.querySelector('#keys-box summary')!.textContent = 'How to move';
     document.querySelector('.help')!.innerHTML = '<span>Left stick — walk (push to the rim to run)</span><span>Drag the view — look around</span><span>Buttons: Door · Light (double tap = whole floor) · Scene · Crouch · Menu</span>';
     initTouch(player, renderer.domElement, {
       door: () => nearestDoor()?.toggle(),
@@ -675,7 +777,7 @@ async function main() {
       if (climbing) hint.textContent = climbing;
       hint.classList.toggle('hidden', !near && !climbing);
       minimap.draw(level, player.pos.x, player.pos.y, player.yaw(), label?.id ?? null, site.planDownBearingDeg, house.surroundings?.plot);
-      $('coords').textContent = `x ${player.pos.x.toFixed(2)}  y ${player.pos.y.toFixed(2)}  level ${player.feet >= 0 ? '+' : ''}${player.feet.toFixed(2)} m${player.crouch ? '  · crouching' : ''}${player.ghost ? '  · GHOST' : player.fly ? '  · FLYING' : ''}${navMode ? '  · NAV' : ''}`;
+      $('coords').textContent = `x ${player.pos.x.toFixed(2)}  y ${player.pos.y.toFixed(2)}  level ${player.feet >= 0 ? '+' : ''}${player.feet.toFixed(2)} m${player.crouch ? '  · crouching' : ''}${player.fly ? '  · flying' : ''}`;
     }
     tape.update(innerWidth, innerHeight, snap);
     updateLightPool(overview ? orbit.target : camera.position);
