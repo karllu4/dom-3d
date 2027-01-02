@@ -1,7 +1,8 @@
 import type { Player } from './player';
+import { isHeadset } from './vr';
 
 /** Phones / tablets: no keyboard, no pointer lock. */
-export const isTouch = typeof window !== 'undefined' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches));
+export const isTouch = typeof window !== 'undefined' && !isHeadset && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches));
 
 export interface TouchActions { door(): void; light(): void; scene(): void; menu(): void }
 

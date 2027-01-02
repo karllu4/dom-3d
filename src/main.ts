@@ -237,7 +237,10 @@ async function main() {
   const minimap = new Minimap($('hud'));
   const menu = $('menu');
   // on phones there is no pointer lock: walking starts with the menu closing, and the Menu button reopens it
+  // in a headset's browser there is neither keyboard nor pointer lock: every way in starts VR
+  let enterVR = () => {};
   const walkIn = () => {
+    if (isHeadset) { enterVR(); return; }
     if (!isTouch) { player.controls.lock(); return; }
     menu.classList.add('hidden'); player.touch.active = true;
     try { void document.documentElement.requestFullscreen?.(); } catch { /* iOS Safari has none */ }
@@ -718,7 +721,7 @@ async function main() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && !overview && !isTouch && !document.pointerLockElement && performance.now() - unlockedAt > 300) menu.classList.remove('hidden'); });
   let unlockedAt = 0;
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) unlockedAt = performance.now(); });
-  renderer.domElement.addEventListener('click', () => { if (!isTouch && !overview && !player.controls.isLocked) player.controls.lock(); });
+  renderer.domElement.addEventListener('click', () => { if (!isTouch && !isHeadset && !overview && !player.controls.isLocked) player.controls.lock(); });
   $('back').onclick = () => { toggleOverview(); walkIn(); };
 
   // handle for automated screenshots / debugging from the console
@@ -805,20 +808,32 @@ async function main() {
         updateEnv();
         player.teleport(player.pos.x, player.pos.y, player.feet);
         menu.classList.remove('hidden');
+        if (isHeadset) $('vr-card').classList.remove('hidden');
         dispatchEvent(new Event('resize'));
         syncToggles();
       },
     });
     Object.assign((window as unknown as { dom3d: object }).dom3d, { vr, bake, throwArc });
-    if (await VR.supported()) {
-      const b = $('t-vr');
-      b.classList.remove('hidden');
-      b.onclick = () => {
-        if (overview) toggleOverview();
-        toggleTape(false);
-        player.touch.active = false;
-        vr!.start().catch((e) => showToast(`VR did not start: ${(e as Error).message}`, 6000));
-      };
+    const ok = await VR.supported();
+    const card = $('vr-card'), note = $('vr-note');
+    const fail = (why: string) => {
+      if (!isHeadset) { showToast(why, 6000); return; }
+      note.textContent = why; note.classList.add('error'); card.classList.remove('hidden');
+    };
+    enterVR = () => {
+      if (overview) toggleOverview();
+      toggleTape(false);
+      player.touch.active = false;
+      vr!.start().then(() => { card.classList.add('hidden'); note.classList.remove('error'); note.textContent = 'Pull the trigger on the button to go back in.'; })
+        .catch((e) => fail(`VR did not start: ${(e as Error).name}: ${(e as Error).message}`));
+    };
+    $('t-vr').classList.toggle('hidden', !ok);
+    $('t-vr').onclick = $('vr-go').onclick = () => enterVR();
+    $('vr-flat').onclick = () => card.classList.add('hidden');
+    if (isHeadset) {
+      card.classList.remove('hidden');
+      for (const id of ['start', 't-fly', 't-measure']) $(id).style.display = 'none';   // these need a keyboard
+      if (!ok) fail('This browser window reports no VR. Use the Meta Quest Browser (not a private window), and allow "Virtual reality" in the site permissions (icon next to the address).');
     }
   }
 
